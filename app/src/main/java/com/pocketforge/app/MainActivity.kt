@@ -1,7 +1,6 @@
 package com.pocketforge.app
 
 import android.content.Context
-import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -66,7 +65,11 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalLayoutDirection provides direction) {
                     PfApp(
                         languageTag = if (settings.language == AppSettings.Lang.SYSTEM.name) {
-                            (getSystemService(Configuration::class.java).locales.get(0)?.language) ?: "en"
+                            // FIX (crash): Configuration is not a system service —
+                            // getSystemService(Configuration::class.java) always returned null
+                            // and .locales threw NPE at first launch (language == SYSTEM).
+                            // Read the locale the Activity actually resolves instead.
+                            resources.configuration.locales.get(0)?.language ?: "en"
                         } else settings.language.lowercase(),
                         onLanguageChanged = { tag ->
                             lifecycleScope.launch {
