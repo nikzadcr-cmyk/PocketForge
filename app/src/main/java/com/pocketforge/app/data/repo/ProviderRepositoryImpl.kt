@@ -84,8 +84,8 @@ class ProviderRepositoryImpl @Inject constructor(
                 // Step 1: model discovery where the API supports it.
                 val models = live.listModels()
                 val modelOk = when (models) {
-                    is AppResult.Success -> models.value.isEmpty() || provider.model.isBlank() ||
-                            models.value.any { it == provider.model || it.endsWith("/${provider.model}") }
+                    is AppResult.Success -> models.data.isEmpty() || provider.model.isBlank() ||
+                            models.data.any { it == provider.model || it.endsWith("/${provider.model}") }
                     else -> true // endpoint without /models — skip discovery
                 }
                 if (!modelOk) {

@@ -51,7 +51,7 @@ class TerminalManager @Inject constructor(
         buffers[id] = mutableListOf()
         cwds[id] = startDir.absolutePath
         startDirs[id] = startDir
-        ready[id] = null
+        // absence of ready[id] means "not reported yet"
         perCommandMode[id] = false
         val session = ShellSession.start(
             workingDir = startDir,

@@ -126,7 +126,7 @@ class SettingsViewModel @Inject constructor(
                 kind = fields.kind,
             )
             _modelsState.value = when (val r = providerRepo.listModels(probe, key)) {
-                is AppResult.Success -> ModelsState(models = r.value.sorted())
+                is AppResult.Success -> ModelsState(models = r.data.sorted())
                 is AppResult.Failure -> ModelsState(error = r.error.debugMessage ?: "fetch failed")
             }
         }
