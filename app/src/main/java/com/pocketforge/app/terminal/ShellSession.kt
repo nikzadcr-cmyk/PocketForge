@@ -39,6 +39,7 @@ class ShellSession private constructor(
     private val io: CoroutineDispatcher,
     private val sink: (TerminalLine) -> Unit,
     private val onExit: () -> Unit,
+    private val onReady: ((Boolean) -> Unit)?,
 ) : TerminalEngine {
 
     private var process: Process? = null
@@ -58,15 +59,16 @@ class ShellSession private constructor(
             TerminalLine.Stream.SYSTEM
         )
 
-        /** Creates and starts a session. */
+        /** Creates and starts a session. [onReady] reports whether the OS shell spawned. */
         fun start(
             workingDir: File,
             scope: CoroutineScope,
             io: CoroutineDispatcher,
             sink: (TerminalLine) -> Unit,
             onExit: () -> Unit = {},
+            onReady: ((Boolean) -> Unit)? = null,
         ): ShellSession {
-            val s = ShellSession(workingDir, scope, io, sink, onExit)
+            val s = ShellSession(workingDir, scope, io, sink, onExit, onReady)
             s.launchShell()
             return s
         }
@@ -89,6 +91,7 @@ class ShellSession private constructor(
                 process = proc
                 alive.set(true)
                 stdin = OutputStreamWriter(proc.outputStream, Charsets.UTF_8)
+                onReady?.invoke(true)
 
                 push(banner(workingDir.absolutePath))
                 push(TerminalLine("${workingDir.absolutePath} $ ", TerminalLine.Stream.SYSTEM))
@@ -104,7 +107,14 @@ class ShellSession private constructor(
                 }
             } catch (e: IOException) {
                 alive.set(false)
+                onReady?.invoke(false)
                 push(TerminalLine("shell failed: ${e.message}", TerminalLine.Stream.SYSTEM))
+            } catch (e: Throwable) {
+                // Some OEM builds throw unexpected exceptions from ProcessBuilder;
+                // never let them kill the app — report and fall back.
+                alive.set(false)
+                onReady?.invoke(false)
+                push(TerminalLine("shell failed: ${e.javaClass.simpleName}: ${e.message}", TerminalLine.Stream.SYSTEM))
             }
         }
     }
@@ -147,14 +157,20 @@ class ShellSession private constructor(
     override fun write(command: String) {
         scope.launch(io) {
             push(TerminalLine(command, TerminalLine.Stream.STDIN))
+            val w = stdin
+            if (w == null || !isAlive()) {
+                push(TerminalLine("— session closed —", TerminalLine.Stream.SYSTEM))
+                onExit()
+                return@launch
+            }
             try {
-                stdin?.apply {
-                    write(command)
-                    write("\n")
-                    flush()
-                }
+                w.write(command)
+                w.write("\n")
+                w.flush()
             } catch (_: IOException) {
                 push(TerminalLine("write failed — session closed", TerminalLine.Stream.SYSTEM))
+                alive.set(false)
+                onExit()
             }
         }
     }

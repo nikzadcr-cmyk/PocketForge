@@ -15,9 +15,14 @@ import javax.inject.Singleton
 /**
  * Multi-session / multi-tab terminal manager (spec §14).
  * All UI surfaces (Terminal screen, Agent run_command, build system) share this engine.
+ *
+ * Reliability (v1.1.0): if the persistent shell cannot spawn on a given device
+ * (OEM restriction), the manager transparently switches that tab to per-command
+ * execution (sh -c) so commands ALWAYS produce output.
  */
 @Singleton
 class TerminalManager @Inject constructor(
+    private val runner: CommandRunner,
     @com.pocketforge.app.core.common.IoDispatcher private val io: CoroutineDispatcher,
 ) {
     data class Tab(
@@ -32,6 +37,9 @@ class TerminalManager @Inject constructor(
     private val sessions = ConcurrentHashMap<String, ShellSession>()
     private val buffers = ConcurrentHashMap<String, MutableList<TerminalLine>>()
     private val cwds = ConcurrentHashMap<String, String>()
+    private val startDirs = ConcurrentHashMap<String, File>()
+    private val ready = ConcurrentHashMap<String, Boolean>()
+    private val perCommandMode = ConcurrentHashMap<String, Boolean>()
 
     private val _tabs = MutableStateFlow<List<Tab>>(emptyList())
     val tabs: StateFlow<List<Tab>> = _tabs
@@ -42,12 +50,23 @@ class TerminalManager @Inject constructor(
         val id = "term-${System.currentTimeMillis()}"
         buffers[id] = mutableListOf()
         cwds[id] = startDir.absolutePath
+        startDirs[id] = startDir
+        ready[id] = null
+        perCommandMode[id] = false
         val session = ShellSession.start(
             workingDir = startDir,
             scope = scope,
             io = io,
-            sink = { line -> appendLine(id, line) },
+            sink = { line ->
+                appendLine(id, line)
+                // A failed spawn automatically flips the tab to per-command mode.
+                if (line.stream == TerminalLine.Stream.SYSTEM && line.text.startsWith("shell failed:")) {
+                    perCommandMode[id] = true
+                    appendLine(id, TerminalLine("— per-command mode enabled (commands still run) —", TerminalLine.Stream.SYSTEM))
+                }
+            },
             onExit = { refreshTab(id) },
+            onReady = { ok -> ready[id] = ok },
         )
         sessions[id] = session
         refreshTab(id)
@@ -55,11 +74,37 @@ class TerminalManager @Inject constructor(
     }
 
     fun write(sessionId: String, command: String) {
-        sessions[sessionId]?.write(command)
         scope.launch(io) {
+            // Wait until the shell reports readiness (max 3s) before routing.
+            var waited = 0
+            while (ready[sessionId] == null && waited < 3000 && perCommandMode[sessionId] != true) {
+                kotlinx.coroutines.delay(50)
+                waited += 50
+            }
+            if (perCommandMode[sessionId] == true || ready[sessionId] == false ||
+                sessions[sessionId]?.isAlive() != true
+            ) {
+                runPerCommand(sessionId, command)
+            } else {
+                sessions[sessionId]?.write(command)
+            }
             kotlinx.coroutines.delay(200)
             detectCwd(sessionId, command)
         }
+    }
+
+    /** Fallback execution path: one sh -c process per command. */
+    private suspend fun runPerCommand(sessionId: String, command: String) {
+        appendLine(sessionId, TerminalLine(command, TerminalLine.Stream.STDIN))
+        val cwd = File(cwds[sessionId] ?: startDirs[sessionId]?.absolutePath ?: "/")
+        val result = runner.run(cwd, command, timeoutMs = 60_000)
+        result.stdout.lines().filter { it.isNotBlank() }.forEach {
+            appendLine(sessionId, TerminalLine(it, TerminalLine.Stream.STDOUT))
+        }
+        result.stderr.lines().filter { it.isNotBlank() }.forEach {
+            appendLine(sessionId, TerminalLine(it, TerminalLine.Stream.STDERR))
+        }
+        appendLine(sessionId, TerminalLine("— exit ${result.exitCode} —", TerminalLine.Stream.SYSTEM))
     }
 
     private fun detectCwd(sessionId: String, command: String) {
@@ -81,6 +126,9 @@ class TerminalManager @Inject constructor(
         sessions.remove(sessionId)
         buffers.remove(sessionId)
         cwds.remove(sessionId)
+        startDirs.remove(sessionId)
+        ready.remove(sessionId)
+        perCommandMode.remove(sessionId)
         refreshTabs()
     }
 

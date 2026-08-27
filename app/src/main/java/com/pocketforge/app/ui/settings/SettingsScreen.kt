@@ -266,21 +266,27 @@ fun SettingsScreen(
     }
 
     if (showNewProvider || editingProvider != null) {
+        val modelsState by viewModel.modelsState.collectAsState()
         ProviderEditorDialog(
             existing = editingProvider,
             presets = SettingsViewModel.PRESETS,
+            modelsState = modelsState,
+            onFetchModels = { fields -> viewModel.fetchModels(editingProvider, fields) },
             onDismiss = {
+                viewModel.clearModels()
                 showNewProvider = false
                 editingProvider = null
             },
             onSave = { fields, default ->
                 viewModel.saveProvider(editingProvider, fields, default)
+                viewModel.clearModels()
                 showNewProvider = false
                 editingProvider = null
             },
             onDelete = editingProvider?.let { p ->
                 {
                     viewModel.deleteProvider(p.id)
+                    viewModel.clearModels()
                     editingProvider = null
                 }
             },

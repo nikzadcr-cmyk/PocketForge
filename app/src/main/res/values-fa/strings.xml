@@ -199,6 +199,15 @@
     <string name="provider_test">آزمایش</string>
     <string name="provider_connected">متصل شد</string>
     <string name="provider_failed">ناموفق: %1$s</string>
+
+    <!-- Provider API families + model discovery (v1.1.0) -->
+    <string name="provider_kind">نوع API</string>
+    <string name="kind_openai">OpenAI / سازگار</string>
+    <string name="kind_gemini">گوگل جمینای</string>
+    <string name="kind_anthropic">کلاد</string>
+    <string name="provider_fetch_models">دریافت مدل‌ها</string>
+    <string name="provider_models_hint">مدل‌های شناسایی‌شده — برای انتخاب لمس کن:</string>
+    <string name="provider_models_failed">دریافت مدل‌ها ناموفق بود: %1$s</string>
     <string name="provider_none_body">هنوز فراهم‌کننده‌ای نیست. یک endpoint سازگار با OpenAI اضافه کنید (OpenAI، Groq، OpenRouter، Ollama، LM Studio…) تا گفتگو و ایجنت فعال شوند.</string>
 
     <!-- Command palette -->

@@ -2,11 +2,19 @@ package com.pocketforge.app.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -24,12 +32,19 @@ import androidx.compose.ui.unit.dp
 import com.pocketforge.app.R
 import com.pocketforge.app.core.designsystem.PfDimens
 import com.pocketforge.app.domain.model.AiProviderConfig
+import com.pocketforge.app.domain.model.ProviderKind
 
-/** Provider editor: name/baseUrl/key/model/temperature/topP/maxTokens/timeout/streaming (spec §19). */
+/**
+ * Provider editor (spec §19): name, API family (OpenAI-compatible / Gemini / Claude),
+ * baseUrl, API key, model with live discovery, sampling params.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProviderEditorDialog(
     existing: AiProviderConfig?,
-    presets: List<Triple<String, String, String>>,
+    presets: List<SettingsViewModel.Preset>,
+    modelsState: SettingsViewModel.ModelsState,
+    onFetchModels: (SettingsViewModel.ProviderFields) -> Unit,
     onDismiss: () -> Unit,
     onSave: (SettingsViewModel.ProviderFields, Boolean) -> Unit,
     onDelete: (() -> Unit)? = null,
@@ -45,6 +60,7 @@ fun ProviderEditorDialog(
                 maxTokens = existing?.maxTokens ?: 4096,
                 timeoutSeconds = existing?.timeoutSeconds ?: 120,
                 streaming = existing?.streaming ?: true,
+                kind = existing?.kind ?: ProviderKind.OPENAI,
             )
         )
     }
@@ -60,15 +76,42 @@ fun ProviderEditorDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(PfDimens.sm)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    for ((name, url, model) in presets) {
+                // ---------- API family ----------
+                Text(stringResource(R.string.provider_kind), style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = fields.kind == ProviderKind.OPENAI,
+                        onClick = { fields = fields.copy(kind = ProviderKind.OPENAI) },
+                        label = { Text(stringResource(R.string.kind_openai), style = MaterialTheme.typography.labelSmall) },
+                    )
+                    FilterChip(
+                        selected = fields.kind == ProviderKind.GEMINI,
+                        onClick = { fields = fields.copy(kind = ProviderKind.GEMINI) },
+                        label = { Text(stringResource(R.string.kind_gemini), style = MaterialTheme.typography.labelSmall) },
+                    )
+                    FilterChip(
+                        selected = fields.kind == ProviderKind.ANTHROPIC,
+                        onClick = { fields = fields.copy(kind = ProviderKind.ANTHROPIC) },
+                        label = { Text(stringResource(R.string.kind_anthropic), style = MaterialTheme.typography.labelSmall) },
+                    )
+                }
+
+                // ---------- presets ----------
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    for (p in presets) {
                         FilterChip(
-                            selected = fields.baseUrl == url,
-                            onClick = { fields = fields.copy(name = name, baseUrl = url, model = model) },
-                            label = { Text(name, style = MaterialTheme.typography.labelSmall) },
+                            selected = fields.baseUrl == p.baseUrl,
+                            onClick = {
+                                fields = fields.copy(name = p.name, baseUrl = p.baseUrl, model = p.model, kind = p.kind)
+                            },
+                            label = { Text(p.name, style = MaterialTheme.typography.labelSmall) },
                         )
                     }
                 }
+
                 OutlinedTextField(
                     value = fields.name, onValueChange = { fields = fields.copy(name = it) },
                     label = { Text(stringResource(R.string.provider_name)) },
@@ -90,11 +133,52 @@ fun ProviderEditorDialog(
                     },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
+
+                // ---------- model + discovery ----------
                 OutlinedTextField(
                     value = fields.model, onValueChange = { fields = fields.copy(model = it) },
                     label = { Text(stringResource(R.string.provider_model)) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    trailingIcon = {
+                        IconButton(
+                            onClick = { onFetchModels(fields) },
+                            enabled = fields.baseUrl.isNotBlank(),
+                        ) {
+                            Icon(
+                                Icons.Outlined.CloudDownload,
+                                contentDescription = stringResource(R.string.provider_fetch_models),
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
                 )
+                when {
+                    modelsState.busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    modelsState.error != null -> Text(
+                        stringResource(R.string.provider_models_failed, modelsState.error),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    modelsState.models.isNotEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            stringResource(R.string.provider_models_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            for (m in modelsState.models.take(14)) {
+                                AssistChip(
+                                    onClick = { fields = fields.copy(model = m) },
+                                    label = { Text(m, style = MaterialTheme.typography.labelSmall) },
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(R.string.provider_temperature, fields.temperature),

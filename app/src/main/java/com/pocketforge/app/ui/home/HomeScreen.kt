@@ -2,6 +2,7 @@ package com.pocketforge.app.ui.home
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
@@ -136,24 +136,41 @@ private fun GreetingHeader(onOpenSettings: () -> Unit, onOpenPalette: () -> Unit
             else -> R.string.greeting_evening
         }
     )
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(greeting, style = MaterialTheme.typography.headlineMedium)
-            Text(
-                stringResource(R.string.app_tagline),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    val accentSoft = MaterialTheme.colorScheme.primaryContainer
+    // Hero card: subtle accent gradient behind the greeting.
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(
+                brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                    0f to accentSoft.copy(alpha = 0.55f),
+                    1f to MaterialTheme.colorScheme.surface,
+                ),
+                shape = PfShapes.card,
             )
-        }
-        IconButton(onClick = onOpenPalette) {
-            Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.cd_command_palette))
-        }
-        IconButton(onClick = onOpenSettings) {
-            Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.nav_settings))
-        }
+            .padding(PfDimens.lg)
+    ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(greeting, style = MaterialTheme.typography.headlineMedium)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(R.string.app_tagline),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onOpenPalette) {
+                    Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.cd_command_palette))
+                }
+                IconButton(onClick = onOpenSettings) {
+                    Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.nav_settings))
+                }
+            }
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun QuickActions(
     onNewProject: () -> Unit,
@@ -170,24 +187,36 @@ private fun QuickActions(
         Action(Icons.Outlined.SmartToy, stringResource(R.string.action_agent), onOpenAgent),
         Action(Icons.Outlined.Search, stringResource(R.string.action_search), onOpenSearch),
     )
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(PfDimens.sm)) {
-        items(actions.size) { idx ->
-            val a = actions[idx]
+    // Pill buttons wrap naturally (FlowRow): no clipped Persian labels, tidy rows.
+    androidx.compose.foundation.layout.FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(PfDimens.sm),
+        verticalArrangement = Arrangement.spacedBy(PfDimens.sm),
+    ) {
+        for (a in actions) {
             Surface(
                 shape = PfShapes.cardSmall,
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 1.dp,
-                modifier = Modifier
-                    .width(92.dp)
-                    .clickable(onClick = a.run),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                ),
             ) {
-                Column(
-                    Modifier.padding(vertical = PfDimens.md),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(PfDimens.xs),
+                Row(
+                    Modifier
+                        .clickable(onClick = a.run)
+                        .padding(horizontal = PfDimens.md, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(PfDimens.sm),
                 ) {
-                    Icon(a.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                    Text(a.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(
+                        a.icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(a.label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 }
             }
         }

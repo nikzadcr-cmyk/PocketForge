@@ -2,6 +2,8 @@ package com.pocketforge.app.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.pocketforge.app.core.common.ApplicationScope
 import com.pocketforge.app.core.common.DefaultDispatcher
 import com.pocketforge.app.core.common.IoDispatcher
@@ -49,14 +51,22 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun database(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.NAME)
+    fun database(@ApplicationContext context: Context): AppDatabase {
+        val migration12 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Multi-provider support (v1.1.0): API family per provider.
+                db.execSQL("ALTER TABLE ai_providers ADD COLUMN kind TEXT NOT NULL DEFAULT 'openai'")
+            }
+        }
+        return Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.NAME)
             .setJournalMode(androidx.room.RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .addMigrations(migration12)
             // v1 is the initial schema; future versions MUST add proper Migrations here.
             // Destructive fallback keeps schema-mismatch from crash-looping end users.
             .fallbackToDestructiveMigration()
             .fallbackToDestructiveMigrationOnDowngrade()
             .build()
+    }
 
     @Provides
     @Singleton

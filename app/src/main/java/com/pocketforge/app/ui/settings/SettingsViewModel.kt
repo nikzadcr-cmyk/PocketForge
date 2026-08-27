@@ -7,7 +7,9 @@ import com.pocketforge.app.data.prefs.AppSettings
 import com.pocketforge.app.data.prefs.SettingsStore
 import com.pocketforge.app.data.repo.ProviderRepositoryImpl
 import com.pocketforge.app.domain.model.AiProviderConfig
+import com.pocketforge.app.domain.model.ProviderKind
 import com.pocketforge.app.domain.model.ProviderTestResult
+import com.pocketforge.app.core.common.AppResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -57,6 +59,7 @@ class SettingsViewModel @Inject constructor(
                 timeoutSeconds = fields.timeoutSeconds,
                 streaming = fields.streaming,
                 isDefault = makeDefault || existing == null,
+                kind = fields.kind,
             )
             providerRepo.upsert(p, fields.apiKey.takeIf { it.isNotBlank() })
         }
@@ -92,15 +95,60 @@ class SettingsViewModel @Inject constructor(
         val maxTokens: Int = 4096,
         val timeoutSeconds: Int = 120,
         val streaming: Boolean = true,
+        val kind: String = ProviderKind.OPENAI,
     )
+
+    // ---------- model discovery (spec §19) ----------
+
+    data class ModelsState(
+        val busy: Boolean = false,
+        val models: List<String> = emptyList(),
+        val error: String? = null,
+    )
+
+    private val _modelsState = MutableStateFlow(ModelsState())
+    val modelsState: StateFlow<ModelsState> = _modelsState
+
+    /** Probes the provider for available models; used by the editor's model picker. */
+    fun fetchModels(existing: AiProviderConfig?, fields: ProviderFields) {
+        viewModelScope.launch {
+            _modelsState.value = ModelsState(busy = true)
+            // For an existing provider with no re-typed key, decrypt the stored one.
+            val typedKey = fields.apiKey.takeIf { it.isNotBlank() }
+            val key = typedKey ?: existing?.let { providerRepo.decryptKey(it) }
+            val probe = AiProviderConfig(
+                id = 0,
+                name = fields.name.ifBlank { "probe" },
+                baseUrl = fields.baseUrl,
+                apiKeyEncrypted = existing?.apiKeyEncrypted ?: "",
+                apiKeyMasked = "",
+                model = fields.model,
+                kind = fields.kind,
+            )
+            _modelsState.value = when (val r = providerRepo.listModels(probe, key)) {
+                is AppResult.Success -> ModelsState(models = r.value.sorted())
+                is AppResult.Failure -> ModelsState(error = r.error.debugMessage ?: "fetch failed")
+            }
+        }
+    }
+
+    fun clearModels() {
+        _modelsState.value = ModelsState()
+    }
+
+    data class Preset(val name: String, val baseUrl: String, val model: String, val kind: String)
 
     companion object {
         val PRESETS = listOf(
-            Triple("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
-            Triple("Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
-            Triple("OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini"),
-            Triple("Ollama (local)", "http://127.0.0.1:11434/v1", "qwen2.5-coder"),
-            Triple("LM Studio", "http://127.0.0.1:1234/v1", "local-model"),
+            Preset("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini", ProviderKind.OPENAI),
+            Preset("OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini", ProviderKind.OPENAI),
+            Preset("Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", ProviderKind.OPENAI),
+            Preset("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat", ProviderKind.OPENAI),
+            Preset("Together", "https://api.together.xyz/v1", "meta-llama/Llama-3.3-70B-Instruct-Turbo", ProviderKind.OPENAI),
+            Preset("Gemini", "https://generativelanguage.googleapis.com", "gemini-2.0-flash", ProviderKind.GEMINI),
+            Preset("Claude", "https://api.anthropic.com", "claude-sonnet-4-20250514", ProviderKind.ANTHROPIC),
+            Preset("Ollama (local)", "http://127.0.0.1:11434/v1", "qwen2.5-coder", ProviderKind.OPENAI),
+            Preset("LM Studio", "http://127.0.0.1:1234/v1", "local-model", ProviderKind.OPENAI),
         )
     }
 }

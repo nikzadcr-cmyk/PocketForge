@@ -52,6 +52,8 @@ data class AiProviderEntity(
     val timeoutSeconds: Int = 120,
     val streaming: Boolean = true,
     val isDefault: Boolean = false,
+    // v2: API family — openai | gemini | anthropic (see ProviderKind)
+    val kind: String = "openai",
 )
 
 @Entity(tableName = "agent_sessions")

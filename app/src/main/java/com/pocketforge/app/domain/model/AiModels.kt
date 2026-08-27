@@ -1,5 +1,18 @@
 package com.pocketforge.app.domain.model
 
+/** API family of a provider (spec §19 pluggable providers). */
+object ProviderKind {
+    const val OPENAI = "openai"          // OpenAI-compatible /v1/chat/completions
+    const val GEMINI = "gemini"          // Google Generative Language API
+    const val ANTHROPIC = "anthropic"    // Claude Messages API
+
+    fun normalized(raw: String?) = when (raw?.lowercase()) {
+        GEMINI -> GEMINI
+        ANTHROPIC -> ANTHROPIC
+        else -> OPENAI
+    }
+}
+
 /** AI provider configuration (spec §19). Keys are stored encrypted (spec §20). */
 data class AiProviderConfig(
     val id: Long,
@@ -14,6 +27,7 @@ data class AiProviderConfig(
     val timeoutSeconds: Int = 120,
     val streaming: Boolean = true,
     val isDefault: Boolean = false,
+    val kind: String = ProviderKind.OPENAI,
 )
 
 /** Connection test result (spec §21). */

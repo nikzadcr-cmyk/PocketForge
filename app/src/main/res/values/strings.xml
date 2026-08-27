@@ -200,6 +200,15 @@
     <string name="provider_test">Test</string>
     <string name="provider_connected">Connected</string>
     <string name="provider_failed">Failed: %1$s</string>
+
+    <!-- Provider API families + model discovery (v1.1.0) -->
+    <string name="provider_kind">API type</string>
+    <string name="kind_openai">OpenAI/Compatible</string>
+    <string name="kind_gemini">Google Gemini</string>
+    <string name="kind_anthropic">Claude</string>
+    <string name="provider_fetch_models">Fetch models</string>
+    <string name="provider_models_hint">Detected models — tap to select:</string>
+    <string name="provider_models_failed">Model fetch failed: %1$s</string>
     <string name="provider_none_body">No providers yet. Add an OpenAI-compatible endpoint (OpenAI, Groq, OpenRouter, Ollama, LM Studio…) to enable chat and agent.</string>
 
     <!-- Command palette -->
