@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App -->
+    <string name="app_name" translatable="false">PocketForge</string>
+    <string name="app_tagline">Mobile AI Development Environment</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_projects">Projects</string>
+    <string name="nav_chat">Chat</string>
+    <string name="nav_agent">Agent</string>
+    <string name="nav_terminal">Terminal</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_git">Git</string>
+    <string name="nav_settings">Settings</string>
+    <string name="workspace">Workspace</string>
+
+    <!-- Common actions -->
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_create">Create</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_duplicate">Duplicate</string>
+    <string name="action_archive">Archive</string>
+    <string name="action_unarchive">Unarchive</string>
+    <string name="action_pin">Pin</string>
+    <string name="action_unpin">Unpin</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_add">Add</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_send">Send</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_redo">Redo</string>
+    <string name="action_find">Find</string>
+    <string name="action_replace_all">Replace all</string>
+    <string name="action_go">Go</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_new_project">New project</string>
+    <string name="action_open_project">Open project</string>
+    <string name="action_import_zip">Import ZIP</string>
+    <string name="action_terminal">Terminal</string>
+    <string name="action_ask_ai">Ask AI</string>
+    <string name="action_ask_ai_fix">Ask AI to fix this error</string>
+    <string name="action_agent">Agent</string>
+    <string name="action_search">Search</string>
+    <string name="action_new_file">New file</string>
+    <string name="action_new_folder">New folder</string>
+    <string name="action_new_chat">New chat</string>
+    <string name="action_new_session">New session</string>
+    <string name="action_clone_repo">Clone</string>
+    <string name="action_clone">Clone</string>
+    <string name="action_import">Import</string>
+    <string name="working">Working…</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_back">Back</string>
+    <string name="cd_more">More options</string>
+    <string name="cd_explorer">Toggle explorer</string>
+    <string name="cd_command_palette">Command palette</string>
+
+    <!-- Greetings -->
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="greeting_night">Working late</string>
+
+    <!-- Home -->
+    <string name="home_pinned">Pinned</string>
+    <string name="home_recent">Recent projects</string>
+    <string name="home_view_all">View all</string>
+    <string name="home_empty_title">No projects yet</string>
+    <string name="home_empty_body">Create your first project, import a ZIP or clone a repository to get started.</string>
+
+    <!-- Projects -->
+    <string name="projects_empty_title">No projects</string>
+    <string name="projects_empty_body">Create, import or clone a project — everything happens on your device.</string>
+    <string name="new_project_title">New project</string>
+    <string name="project_name">Project name</string>
+    <string name="project_name_optional">Project name (optional)</string>
+    <string name="template">Template</string>
+    <string name="delete_project_title">Delete project?</string>
+    <string name="delete_project_body">“%1$s” and all of its files will be permanently deleted. This cannot be undone.</string>
+    <string name="clone_title">Clone repository</string>
+    <string name="clone_url">HTTPS repository URL</string>
+    <string name="clone_token">Access token (optional)</string>
+    <string name="clone_https_note">HTTPS only. SSH is not available on un-rooted Android.</string>
+    <string name="import_title">Import ZIP archive</string>
+
+    <!-- Workspace / Explorer -->
+    <string name="explorer">Explorer</string>
+    <string name="explorer_empty">Project is empty — create a file to begin.</string>
+    <string name="editor_empty_title">No file open</string>
+    <string name="editor_empty_body">Select a file from the explorer to start editing.</string>
+    <string name="delete_title">Delete?</string>
+    <string name="delete_body">%1$s will be deleted permanently.</string>
+
+    <!-- Editor -->
+    <string name="find_placeholder">Find</string>
+    <string name="replace_placeholder">Replace with</string>
+    <string name="goto_line">Go to line</string>
+    <string name="problems">Problems</string>
+    <string name="problems_none">No problems detected</string>
+
+    <!-- Chat -->
+    <string name="chat_input_hint">Message the AI…</string>
+    <string name="chat_history">History</string>
+
+    <!-- Agent -->
+    <string name="agent_running">Agent running</string>
+    <string name="agent_stop">Stop</string>
+    <string name="agent_run">Run agent</string>
+    <string name="agent_working">Working… step %1$d</string>
+    <string name="agent_goal_hint">Describe the goal: what should the agent do in this project?</string>
+    <string name="agent_target_project">Target: %1$s</string>
+    <string name="agent_no_project">No project open — agent works in a scratchpad</string>
+    <string name="agent_idle_title">Agent is idle</string>
+    <string name="agent_idle_body">Describe a goal above and the agent will read, edit and run — with your approval for sensitive actions.</string>
+    <string name="perm_title">Permission required</string>
+    <string name="perm_body">The agent wants to run “%1$s” which requires %2$s permission.</string>
+    <string name="perm_dangerous">This action is flagged as dangerous. Review it carefully.</string>
+    <string name="perm_remember">Remember for this session</string>
+    <string name="perm_allow">Allow</string>
+    <string name="perm_deny">Deny</string>
+    <string name="notif_channel_agent">Agent tasks</string>
+    <string name="notif_agent_title">PocketForge Agent</string>
+
+    <!-- Terminal -->
+    <string name="terminal_hint">command</string>
+
+    <!-- Search -->
+    <string name="search_project">Project</string>
+    <string name="search_web">Web</string>
+    <string name="search_project_hint">Search in project files…</string>
+    <string name="search_web_hint">Search the web…</string>
+    <string name="search_whole_word">Word</string>
+    <string name="searching">Searching…</string>
+    <string name="search_files_matches">File name matches</string>
+    <string name="search_content_matches">Content matches (%1$d)</string>
+    <string name="search_no_results">No results</string>
+
+    <!-- Git -->
+    <string name="git_no_project">No project selected</string>
+    <string name="git_no_project_body">Open a project to use Git features.</string>
+    <string name="git_not_repo">Not a git repository</string>
+    <string name="git_not_repo_body">Initialize git in this project to track changes.</string>
+    <string name="git_init">Initialize git</string>
+    <string name="git_changes">Changes (%1$d)</string>
+    <string name="git_commit_hint">Commit message…</string>
+    <string name="git_commit_all">Stage all + commit</string>
+    <string name="git_committed">Committed %1$s</string>
+    <string name="git_log">Log</string>
+    <string name="git_diff">Diff</string>
+    <string name="git_no_changes">Working tree is clean</string>
+    <string name="git_working_tree">Working tree</string>
+    <string name="git_new_branch">New branch name</string>
+    <string name="git_create_branch">Create</string>
+    <string name="git_remote">Remote (HTTPS)</string>
+    <string name="git_token_hint">Personal access token (for push/pull)</string>
+    <string name="git_pull">Pull</string>
+    <string name="git_push">Push</string>
+    <string name="git_https_note">Credentials are encrypted with Android Keystore and never logged. SSH is not supported without root.</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_accent">Accent color</string>
+    <string name="settings_font_size">App font size</string>
+    <string name="settings_editor_font">Editor font size</string>
+    <string name="settings_glass">Glass effect</string>
+    <string name="settings_haptics">Haptic feedback</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_lang_system">System</string>
+    <string name="settings_providers">AI providers</string>
+    <string name="settings_editor">Editor</string>
+    <string name="settings_auto_indent">Auto indentation</string>
+    <string name="settings_auto_brackets">Auto-close brackets</string>
+    <string name="settings_word_wrap">Word wrap</string>
+    <string name="settings_git">Git identity</string>
+    <string name="settings_git_name">Git user name</string>
+    <string name="settings_git_email">Git email</string>
+    <string name="settings_security">Security</string>
+    <string name="settings_security_body">API keys and tokens are encrypted with a hardware-backed Android Keystore key (AES-256-GCM). Secrets are never written to logs. A secret scanner blocks exports and pushes that contain credentials.</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_body">A mobile development environment combining editor, real terminal, AI chat and autonomous agent. Local-first: everything except AI and web search works offline.</string>
+    <string name="provider_new">New AI provider</string>
+    <string name="provider_edit">Edit provider</string>
+    <string name="provider_name">Display name</string>
+    <string name="provider_base_url">Base URL (OpenAI-compatible)</string>
+    <string name="provider_key">API key</string>
+    <string name="provider_key_keep">API key (stored: %1$s)</string>
+    <string name="provider_model">Model</string>
+    <string name="provider_temperature">Temperature: %1$.1f</string>
+    <string name="provider_streaming">Stream responses</string>
+    <string name="provider_make_default">Set as default</string>
+    <string name="provider_set_default">Default</string>
+    <string name="provider_default">default</string>
+    <string name="provider_test">Test</string>
+    <string name="provider_connected">Connected</string>
+    <string name="provider_failed">Failed: %1$s</string>
+    <string name="provider_none_body">No providers yet. Add an OpenAI-compatible endpoint (OpenAI, Groq, OpenRouter, Ollama, LM Studio…) to enable chat and agent.</string>
+
+    <!-- Command palette -->
+    <string name="palette_hint">Type a command…</string>
+    <string name="open_workspace">Open workspace</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_general">General</string>
+
+    <!-- Crash reporter (spec §40) -->
+    <string name="crash_banner_title">App crashed last time</string>
+    <string name="crash_banner_body">A crash report was saved on this device. Copy or share the trace so the issue can be fixed.</string>
+    <string name="crash_banner_view">View trace</string>
+    <string name="action_dismiss">Dismiss</string>
+</resources>

@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App -->
+    <string name="app_tagline">محیط توسعه هوش مصنوعی موبایل</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">خانه</string>
+    <string name="nav_projects">پروژه‌ها</string>
+    <string name="nav_chat">گفتگو</string>
+    <string name="nav_agent">ایجنت</string>
+    <string name="nav_terminal">ترمینال</string>
+    <string name="nav_search">جستجو</string>
+    <string name="nav_git">گیت</string>
+    <string name="nav_settings">تنظیمات</string>
+    <string name="workspace">فضای کاری</string>
+
+    <!-- Common actions -->
+    <string name="action_save">ذخیره</string>
+    <string name="action_cancel">انصراف</string>
+    <string name="action_create">ایجاد</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_rename">تغییر نام</string>
+    <string name="action_duplicate">تکثیر</string>
+    <string name="action_archive">آرشیو</string>
+    <string name="action_unarchive">خروج از آرشیو</string>
+    <string name="action_pin">سنجاق</string>
+    <string name="action_unpin">برداشتن سنجاق</string>
+    <string name="action_edit">ویرایش</string>
+    <string name="action_add">افزودن</string>
+    <string name="action_copy">کپی</string>
+    <string name="action_send">ارسال</string>
+    <string name="action_stop">توقف</string>
+    <string name="action_undo">بازگردانی</string>
+    <string name="action_redo">انجام مجدد</string>
+    <string name="action_find">یافتن</string>
+    <string name="action_replace_all">جایگزینی همه</string>
+    <string name="action_go">برو</string>
+    <string name="action_clear">پاک کردن</string>
+    <string name="action_refresh">به‌روزرسانی</string>
+    <string name="action_new_project">پروژه جدید</string>
+    <string name="action_open_project">باز کردن پروژه</string>
+    <string name="action_import_zip">درون‌ریزی ZIP</string>
+    <string name="action_terminal">ترمینال</string>
+    <string name="action_ask_ai">پرسش از هوش مصنوعی</string>
+    <string name="action_ask_ai_fix">رفع این خطا توسط هوش مصنوعی</string>
+    <string name="action_agent">ایجنت</string>
+    <string name="action_search">جستجو</string>
+    <string name="action_new_file">فایل جدید</string>
+    <string name="action_new_folder">پوشه جدید</string>
+    <string name="action_new_chat">گفتگوی جدید</string>
+    <string name="action_new_session">نشست جدید</string>
+    <string name="action_clone_repo">کلون</string>
+    <string name="action_clone">کلون</string>
+    <string name="action_import">درون‌ریزی</string>
+    <string name="working">در حال انجام…</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_back">بازگشت</string>
+    <string name="cd_more">گزینه‌های بیشتر</string>
+    <string name="cd_explorer">نمایش/پنهان کاوشگر</string>
+    <string name="cd_command_palette">پالت فرمان</string>
+
+    <!-- Greetings -->
+    <string name="greeting_morning">صبح بخیر</string>
+    <string name="greeting_afternoon">ظهر بخیر</string>
+    <string name="greeting_evening">عصر بخیر</string>
+    <string name="greeting_night">شب‌زنده‌داری</string>
+
+    <!-- Home -->
+    <string name="home_pinned">سنجاق‌شده</string>
+    <string name="home_recent">پروژه‌های اخیر</string>
+    <string name="home_view_all">همه</string>
+    <string name="home_empty_title">هنوز پروژه‌ای ندارید</string>
+    <string name="home_empty_body">اولین پروژه خود را بسازید، یک ZIP درون‌ریزی کنید یا مخزنی را کلون کنید.</string>
+
+    <!-- Projects -->
+    <string name="projects_empty_title">پروژه‌ای نیست</string>
+    <string name="projects_empty_body">ساخت، درون‌ریزی یا کلون پروژه — همه‌چیز روی دستگاه خودتان انجام می‌شود.</string>
+    <string name="new_project_title">پروژه جدید</string>
+    <string name="project_name">نام پروژه</string>
+    <string name="project_name_optional">نام پروژه (اختیاری)</string>
+    <string name="template">قالب</string>
+    <string name="delete_project_title">پروژه حذف شود؟</string>
+    <string name="delete_project_body">«%1$s» و تمام فایل‌های آن برای همیشه حذف می‌شوند. این عمل قابل بازگشت نیست.</string>
+    <string name="clone_title">کلون مخزن</string>
+    <string name="clone_url">آدرس HTTPS مخزن</string>
+    <string name="clone_token">توکن دسترسی (اختیاری)</string>
+    <string name="clone_https_note">فقط HTTPS. بدون روت، SSH در دسترس نیست.</string>
+    <string name="import_title">درون‌ریزی بایگانی ZIP</string>
+
+    <!-- Workspace / Explorer -->
+    <string name="explorer">کاوشگر فایل</string>
+    <string name="explorer_empty">پروژه خالی است — برای شروع یک فایل بسازید.</string>
+    <string name="editor_empty_title">فایلی باز نیست</string>
+    <string name="editor_empty_body">از کاوشگر یک فایل را انتخاب کنید تا ویرایش را آغاز کنید.</string>
+    <string name="delete_title">حذف شود؟</string>
+    <string name="delete_body">‪%1$s‬ برای همیشه حذف خواهد شد.</string>
+
+    <!-- Editor -->
+    <string name="find_placeholder">یافتن</string>
+    <string name="replace_placeholder">جایگزینی با</string>
+    <string name="goto_line">برو به خط</string>
+    <string name="problems">مشکلات</string>
+    <string name="problems_none">مشکلی یافت نشد</string>
+
+    <!-- Chat -->
+    <string name="chat_input_hint">پیام به هوش مصنوعی…</string>
+    <string name="chat_history">تاریخچه</string>
+
+    <!-- Agent -->
+    <string name="agent_running">ایجنت در حال کار</string>
+    <string name="agent_stop">توقف</string>
+    <string name="agent_run">اجرای ایجنت</string>
+    <string name="agent_working">در حال کار… گام %1$d</string>
+    <string name="agent_goal_hint">هدف را توضیح دهید: ایجنت باید در این پروژه چه کند؟</string>
+    <string name="agent_target_project">هدف: %1$s</string>
+    <string name="agent_no_project">پروژه‌ای باز نیست — ایجنت در فضای موقت کار می‌کند</string>
+    <string name="agent_idle_title">ایجنت آماده است</string>
+    <string name="agent_idle_body">هدف را بنویسید؛ ایجنت می‌خواند، ویرایش و اجرا می‌کند — با تأیید شما برای کارهای حساس.</string>
+    <string name="perm_title">مجوز لازم است</string>
+    <string name="perm_body">ایجنت می‌خواهد «%1$s» را اجرا کند که به مجوز %2$s نیاز دارد.</string>
+    <string name="perm_dangerous">این عملیات خطرناک علامت‌گذاری شده است. با دقت بررسی کنید.</string>
+    <string name="perm_remember">برای این نشست به خاطر بسپار</string>
+    <string name="perm_allow">اجازه بده</string>
+    <string name="perm_deny">رد کن</string>
+    <string name="notif_channel_agent">وظایف ایجنت</string>
+    <string name="notif_agent_title">ایجنت PocketForge</string>
+
+    <!-- Terminal -->
+    <string name="terminal_hint">دستور</string>
+
+    <!-- Search -->
+    <string name="search_project">پروژه</string>
+    <string name="search_web">وب</string>
+    <string name="search_project_hint">جستجو در فایل‌های پروژه…</string>
+    <string name="search_web_hint">جستجو در وب…</string>
+    <string name="search_whole_word">کلمه کامل</string>
+    <string name="searching">در حال جستجو…</string>
+    <string name="search_files_matches">تطابق نام فایل</string>
+    <string name="search_content_matches">تطابق محتوا (%1$d)</string>
+    <string name="search_no_results">نتیجه‌ای نیست</string>
+
+    <!-- Git -->
+    <string name="git_no_project">پروژه‌ای انتخاب نشده</string>
+    <string name="git_no_project_body">برای استفاده از گیت، یک پروژه را باز کنید.</string>
+    <string name="git_not_repo">مخزن گیت نیست</string>
+    <string name="git_not_repo_body">برای پیگیری تغییرات، گیت را در این پروژه مقداردهی کنید.</string>
+    <string name="git_init">مقداردهی گیت</string>
+    <string name="git_changes">تغییرات (%1$d)</string>
+    <string name="git_commit_hint">پیام کامیت…</string>
+    <string name="git_commit_all">افزودن همه + کامیت</string>
+    <string name="git_committed">کامیت شد %1$s</string>
+    <string name="git_log">تاریخچه</string>
+    <string name="git_diff">تفاضل</string>
+    <string name="git_no_changes">درخت کاری پاک است</string>
+    <string name="git_working_tree">درخت کاری</string>
+    <string name="git_new_branch">نام شاخه جدید</string>
+    <string name="git_create_branch">ساخت</string>
+    <string name="git_remote">مخزن راه دور (HTTPS)</string>
+    <string name="git_token_hint">توکن دسترسی شخصی (برای push/pull)</string>
+    <string name="git_pull">دریافت</string>
+    <string name="git_push">ارسال</string>
+    <string name="git_https_note">اعتبارنامه‌ها با Android Keystore رمزنگاری می‌شوند و هرگز لاگ نمی‌شوند. بدون روت، SSH پشتیبانی نمی‌شود.</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">ظاهر</string>
+    <string name="settings_theme">پوسته</string>
+    <string name="settings_accent">رنگ تأکیدی</string>
+    <string name="settings_font_size">اندازه فونت برنامه</string>
+    <string name="settings_editor_font">اندازه فونت ویرایشگر</string>
+    <string name="settings_glass">جلوه شیشه‌ای</string>
+    <string name="settings_haptics">بازخورد لرزشی</string>
+    <string name="settings_language">زبان</string>
+    <string name="settings_lang_system">سیستم</string>
+    <string name="settings_providers">فراهم‌کننده‌های هوش مصنوعی</string>
+    <string name="settings_editor">ویرایشگر</string>
+    <string name="settings_auto_indent">تودرتوی خودکار</string>
+    <string name="settings_auto_brackets">بستن خودکار براکت‌ها</string>
+    <string name="settings_word_wrap">شکستن خطوط بلند</string>
+    <string name="settings_git">هویت گیت</string>
+    <string name="settings_git_name">نام کاربر گیت</string>
+    <string name="settings_git_email">ایمیل گیت</string>
+    <string name="settings_security">امنیت</string>
+    <string name="settings_security_body">کلیدهای API و توکن‌ها با کلید سخت‌افزاری Android Keystore رمزنگاری می‌شوند (AES-256-GCM). هرگز در لاگ نوشته نمی‌شوند. پویشگر Secret جلوی خروجی و push حاوی اعتبارنامه را می‌گیرد.</string>
+    <string name="settings_about">درباره</string>
+    <string name="settings_about_body">محیط توسعه موبایل شامل ویرایشگر، ترمینال واقعی، گفتگوی هوش مصنوعی و ایجنت خودکار. ابتدا آفلاین: همه‌چیز جز هوش مصنوعی و جستجوی وب بدون اینترنت کار می‌کند.</string>
+    <string name="provider_new">فراهم‌کننده جدید</string>
+    <string name="provider_edit">ویرایش فراهم‌کننده</string>
+    <string name="provider_name">نام نمایشی</string>
+    <string name="provider_base_url">آدرس پایه (سازگار با OpenAI)</string>
+    <string name="provider_key">کلید API</string>
+    <string name="provider_key_keep">کلید API (ذخیره‌شده: %1$s)</string>
+    <string name="provider_model">مدل</string>
+    <string name="provider_temperature">دما: %1$.1f</string>
+    <string name="provider_streaming">پاسخ استریمی</string>
+    <string name="provider_make_default">پیش‌فرض شود</string>
+    <string name="provider_set_default">پیش‌فرض</string>
+    <string name="provider_default">پیش‌فرض</string>
+    <string name="provider_test">آزمایش</string>
+    <string name="provider_connected">متصل شد</string>
+    <string name="provider_failed">ناموفق: %1$s</string>
+    <string name="provider_none_body">هنوز فراهم‌کننده‌ای نیست. یک endpoint سازگار با OpenAI اضافه کنید (OpenAI، Groq، OpenRouter، Ollama، LM Studio…) تا گفتگو و ایجنت فعال شوند.</string>
+
+    <!-- Command palette -->
+    <string name="palette_hint">یک فرمان بنویسید…</string>
+    <string name="open_workspace">باز کردن فضای کاری</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_general">عمومی</string>
+
+    <!-- Crash reporter (spec §40) -->
+    <string name="crash_banner_title">اپ دفعه قبل کرش کرده بود</string>
+    <string name="crash_banner_body">گزارش کرش روی همین گوشی ذخیره شد. برای رفع مشکل، متن خطا را کپی یا ارسال کنید.</string>
+    <string name="crash_banner_view">مشاهده متن خطا</string>
+    <string name="action_dismiss">بستن</string>
+</resources>
