@@ -39,6 +39,7 @@ data class AppSettings(
     val gitUserName: String = "PocketForge User",
     val gitUserEmail: String = "user@pocketforge.local",
     val onboardingDone: Boolean = false,
+    val developerMode: Boolean = false,
 ) {
     enum class ThemeMode { DARK, LIGHT, SYSTEM }
     enum class Lang { FA, EN, SYSTEM }
@@ -64,6 +65,7 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
         val gitName = stringPreferencesKey("git_user_name")
         val gitEmail = stringPreferencesKey("git_user_email")
         val onboarding = booleanPreferencesKey("onboarding_done")
+        val devMode = booleanPreferencesKey("developer_mode")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data
@@ -88,6 +90,7 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
             gitUserName = p[Keys.gitName] ?: "PocketForge User",
             gitUserEmail = p[Keys.gitEmail] ?: "user@pocketforge.local",
             onboardingDone = p[Keys.onboarding] ?: false,
+            developerMode = p[Keys.devMode] ?: false,
         )
     }
 
@@ -117,6 +120,7 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
             p[Keys.gitName] = next.gitUserName
             p[Keys.gitEmail] = next.gitUserEmail
             p[Keys.onboarding] = next.onboardingDone
+            p[Keys.devMode] = next.developerMode
         }
     }
 

@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
@@ -61,10 +64,12 @@ fun ProviderEditorDialog(
                 timeoutSeconds = existing?.timeoutSeconds ?: 120,
                 streaming = existing?.streaming ?: true,
                 kind = existing?.kind ?: ProviderKind.OPENAI,
+                systemPrompt = existing?.systemPrompt ?: "",
             )
         )
     }
     var makeDefault by remember { mutableStateOf(existing == null) }
+    var showKey by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -132,6 +137,17 @@ fun ProviderEditorDialog(
                         )
                     },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    visualTransformation = if (showKey) androidx.compose.ui.text.input.VisualTransformation.None
+                    else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showKey = !showKey }) {
+                            Icon(
+                                if (showKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    },
                 )
 
                 // ---------- model + discovery ----------
@@ -189,6 +205,39 @@ fun ProviderEditorDialog(
                         value = fields.temperature,
                         onValueChange = { fields = fields.copy(temperature = (it * 10).toInt() / 10f) },
                         valueRange = 0f..2f,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                OutlinedTextField(
+                    value = fields.systemPrompt, onValueChange = { fields = fields.copy(systemPrompt = it) },
+                    label = { Text(stringResource(R.string.provider_system_prompt)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 4,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "max tokens: ${fields.maxTokens}",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    androidx.compose.material3.Slider(
+                        value = fields.maxTokens.toFloat(),
+                        onValueChange = { fields = fields.copy(maxTokens = (it / 128).toInt() * 128) },
+                        valueRange = 256f..32768f,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "timeout: ${fields.timeoutSeconds}s",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    androidx.compose.material3.Slider(
+                        value = fields.timeoutSeconds.toFloat(),
+                        onValueChange = { fields = fields.copy(timeoutSeconds = (it / 15).toInt() * 15) },
+                        valueRange = 15f..600f,
                         modifier = Modifier.weight(1f),
                     )
                 }

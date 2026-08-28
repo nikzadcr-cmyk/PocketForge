@@ -36,6 +36,9 @@ data class MessageEntity(
     val model: String? = null,
     val sources: List<String> = emptyList(),
     val attachedFiles: List<String> = emptyList(),
+    // v3: unified AI workspace — which mode produced the message + link to agent run
+    val mode: String = "chat",
+    val agentSessionId: Long? = null,
 )
 
 @Entity(tableName = "ai_providers")
@@ -54,6 +57,8 @@ data class AiProviderEntity(
     val isDefault: Boolean = false,
     // v2: API family — openai | gemini | anthropic (see ProviderKind)
     val kind: String = "openai",
+    // v3: per-provider system prompt override
+    val systemPrompt: String = "",
 )
 
 @Entity(tableName = "agent_sessions")

@@ -79,10 +79,12 @@ class WorkspaceManager @Inject constructor(
         if (content.isNotEmpty()) f.writeText(content)
         f
     }
+        .also { WorkspaceBus.bump() }
 
     suspend fun createDirectory(project: Project, relativePath: String): File = withContext(io) {
         resolveSandboxed(project, relativePath).apply { mkdirs() }
     }
+        .also { WorkspaceBus.bump() }
 
     suspend fun rename(project: Project, relativePath: String, newName: String): File = withContext(io) {
         val src = resolveSandboxed(project, relativePath)
@@ -94,6 +96,7 @@ class WorkspaceManager @Inject constructor(
         if (!src.renameTo(dst)) throw IOException("Rename failed: $relativePath -> $newName")
         dst
     }
+        .also { WorkspaceBus.bump() }
 
     suspend fun delete(project: Project, relativePaths: List<String>): Int = withContext(io) {
         var n = 0
@@ -103,6 +106,7 @@ class WorkspaceManager @Inject constructor(
         }
         n
     }
+        .also { WorkspaceBus.bump() }
 
     suspend fun copy(project: Project, from: String, toDir: String): File = withContext(io) {
         val src = resolveSandboxed(project, from)
@@ -112,6 +116,7 @@ class WorkspaceManager @Inject constructor(
         else src.copyTo(dst, overwrite = false)
         dst
     }
+        .also { WorkspaceBus.bump() }
 
     suspend fun move(project: Project, from: String, toDir: String): File = withContext(io) {
         val src = resolveSandboxed(project, from)
@@ -120,6 +125,7 @@ class WorkspaceManager @Inject constructor(
         if (!src.renameTo(dst)) throw IOException("Move failed: $from")
         dst
     }
+        .also { WorkspaceBus.bump() }
 
     suspend fun duplicate(project: Project, relativePath: String): File = withContext(io) {
         val src = resolveSandboxed(project, relativePath)
@@ -131,6 +137,7 @@ class WorkspaceManager @Inject constructor(
         if (src.isDirectory) src.copyRecursively(dst) else src.copyTo(dst)
         dst
     }
+        .also { WorkspaceBus.bump() }
 
     private fun uniqueChild(dir: File, name: String): File {
         var dst = File(dir, name)
@@ -153,6 +160,7 @@ class WorkspaceManager @Inject constructor(
         f.parentFile?.mkdirs()
         f.writeText(content)
     }
+        .also { WorkspaceBus.bump() }
 
     fun fileFor(project: Project, relativePath: String): File = resolveSandboxed(project, relativePath)
 
@@ -174,6 +182,7 @@ class WorkspaceManager @Inject constructor(
         }
         destination.length()
     }
+        .also { WorkspaceBus.bump() }
 
     private fun addFileEntry(zip: ZipOutputStream, base: File, file: File, seen: MutableSet<String>) {
         val rel = rel(base, file)
@@ -211,6 +220,7 @@ class WorkspaceManager @Inject constructor(
         }
         count
     }
+        .also { WorkspaceBus.bump() }
 
     /** Extracts a ZIP coming from the SAF picker into a brand-new project directory. */
     suspend fun unzipToNewProjectDir(zipFile: File, projectName: String): Pair<File, Int> = withContext(io) {
@@ -234,6 +244,7 @@ class WorkspaceManager @Inject constructor(
         }
         dir to count
     }
+        .also { WorkspaceBus.bump() }
 
     /** Project scanner (spec §44–45): build system, language, framework, entry points. */
     fun analyze(project: Project): ProjectScan {

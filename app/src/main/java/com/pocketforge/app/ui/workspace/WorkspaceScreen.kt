@@ -79,8 +79,7 @@ import com.pocketforge.app.util.Haptics
 fun WorkspaceScreen(
     projectId: Long,
     onBack: () -> Unit,
-    onOpenChat: () -> Unit,
-    onOpenAgent: () -> Unit,
+    onOpenAi: () -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenGit: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -119,11 +118,11 @@ fun WorkspaceScreen(
             IconButton(onClick = onOpenTerminal) {
                 Icon(Icons.Outlined.Terminal, contentDescription = stringResource(R.string.nav_terminal))
             }
-            IconButton(onClick = onOpenChat) {
-                Icon(Icons.AutoMirrored.Outlined.Chat, contentDescription = stringResource(R.string.nav_chat))
+            IconButton(onClick = onOpenAi) {
+                Icon(Icons.AutoMirrored.Outlined.Chat, contentDescription = stringResource(R.string.nav_ai))
             }
-            IconButton(onClick = onOpenAgent) {
-                Icon(Icons.Outlined.SmartToy, contentDescription = stringResource(R.string.nav_agent))
+            IconButton(onClick = onOpenSearch) {
+                Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.nav_search))
             }
             IconButton(onClick = onOpenGit) {
                 Icon(Icons.Outlined.AccountTree, contentDescription = stringResource(R.string.nav_git))

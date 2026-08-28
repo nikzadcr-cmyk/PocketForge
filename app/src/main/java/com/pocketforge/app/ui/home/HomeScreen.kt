@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.Add
@@ -52,21 +54,27 @@ import com.pocketforge.app.ui.components.SectionHeader
 import java.text.DateFormat
 import java.util.Calendar
 
-/** Home (spec §9): greeting, quick actions, pinned + recent projects, shortcuts. */
+/**
+ * Home dashboard (spec §20, v1.2.0): real status (provider, terminals),
+ * quick actions, recent AI sessions, pinned + recent projects.
+ */
 @Composable
 fun HomeScreen(
     onOpenProject: (Long) -> Unit,
     onOpenProjects: () -> Unit,
-    onOpenChat: (Long?) -> Unit,
+    onOpenAi: (Long?, String) -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSearch: () -> Unit,
-    onOpenAgent: () -> Unit,
+    onOpenGit: () -> Unit,
     onOpenCommandPalette: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val recent by viewModel.recentProjects.collectAsState()
     val pinned by viewModel.pinnedProjects.collectAsState()
+    val conversations by viewModel.recentConversations.collectAsState()
+    val provider by viewModel.activeProvider.collectAsState()
+    val terminals by viewModel.terminalCount.collectAsState()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -77,13 +85,66 @@ fun HomeScreen(
         item { GreetingHeader(onOpenSettings = onOpenSettings, onOpenPalette = onOpenCommandPalette) }
 
         item {
+            StatusStrip(
+                providerName = provider?.let { "${it.name} · ${it.model}" },
+                terminalCount = terminals,
+                onOpenSettings = onOpenSettings,
+                onOpenTerminal = onOpenTerminal,
+            )
+        }
+
+        item {
             QuickActions(
                 onNewProject = onOpenProjects,
+                onImportZip = onOpenProjects,
                 onOpenTerminal = onOpenTerminal,
-                onAskAi = { onOpenChat(null) },
-                onOpenAgent = onOpenAgent,
+                onAskAi = { onOpenAi(null, "chat") },
+                onOpenAgent = { onOpenAi(null, "agent") },
                 onOpenSearch = onOpenSearch,
             )
+        }
+
+        if (conversations.isNotEmpty()) {
+            item { SectionHeader(stringResource(R.string.home_recent_ai)) }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(PfDimens.sm)) {
+                    items(conversations, key = { it.id }) { conv ->
+                        Surface(
+                            shape = PfShapes.cardSmall,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                            ),
+                            modifier = Modifier.clickable { onOpenAi(conv.id, "chat") },
+                        ) {
+                            Column(Modifier.padding(PfDimens.md).widthIn(max = 220.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.AutoMirrored.Outlined.Chat,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Spacer(Modifier.size(6.dp))
+                                    Text(
+                                        conv.title,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Spacer(Modifier.size(4.dp))
+                                Text(
+                                    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                                        .format(java.util.Date(conv.updatedAt)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         if (pinned.isNotEmpty()) {
@@ -138,7 +199,6 @@ private fun GreetingHeader(onOpenSettings: () -> Unit, onOpenPalette: () -> Unit
         }
     )
     val accentSoft = MaterialTheme.colorScheme.primaryContainer
-    // Hero card: subtle accent gradient behind the greeting.
     Box(
         Modifier
             .fillMaxWidth()
@@ -151,23 +211,97 @@ private fun GreetingHeader(onOpenSettings: () -> Unit, onOpenPalette: () -> Unit
             )
             .padding(PfDimens.lg)
     ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(greeting, style = MaterialTheme.typography.headlineMedium)
-                    Spacer(Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(greeting, style = MaterialTheme.typography.headlineMedium)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    stringResource(R.string.app_tagline),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = onOpenPalette) {
+                Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.cd_command_palette))
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.nav_settings))
+            }
+        }
+    }
+}
+
+/** Real status row: AI provider connection + live terminal sessions. */
+@Composable
+private fun StatusStrip(
+    providerName: String?,
+    terminalCount: Int,
+    onOpenSettings: () -> Unit,
+    onOpenTerminal: () -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(PfDimens.sm)) {
+        Surface(
+            shape = PfShapes.cardSmall,
+            color = MaterialTheme.colorScheme.surface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+            modifier = Modifier.weight(1f).clickable(onClick = onOpenSettings),
+        ) {
+            Row(Modifier.padding(PfDimens.md), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .background(
+                            if (providerName != null) PfColors.Success else PfColors.Warning,
+                            RoundedCornerShape(4.dp),
+                        )
+                )
+                Spacer(Modifier.size(8.dp))
+                Column {
                     Text(
-                        stringResource(R.string.app_tagline),
-                        style = MaterialTheme.typography.bodySmall,
+                        stringResource(R.string.home_ai_provider),
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                IconButton(onClick = onOpenPalette) {
-                    Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.cd_command_palette))
-                }
-                IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.nav_settings))
+                    Text(
+                        providerName ?: stringResource(R.string.ws_not_configured),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
+        }
+        Surface(
+            shape = PfShapes.cardSmall,
+            color = MaterialTheme.colorScheme.surface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+            modifier = Modifier.weight(1f).clickable(onClick = onOpenTerminal),
+        ) {
+            Row(Modifier.padding(PfDimens.md), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Outlined.Terminal,
+                    contentDescription = null,
+                    tint = if (terminalCount > 0) PfColors.TerminalGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.size(8.dp))
+                Column {
+                    Text(
+                        stringResource(R.string.home_terminals),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        if (terminalCount > 0) {
+                            androidx.compose.ui.res.pluralStringResource(R.plurals.home_terminals_active, terminalCount, terminalCount)
+                        } else {
+                            stringResource(R.string.home_no_terminals)
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -175,6 +309,7 @@ private fun GreetingHeader(onOpenSettings: () -> Unit, onOpenPalette: () -> Unit
 @Composable
 private fun QuickActions(
     onNewProject: () -> Unit,
+    onImportZip: () -> Unit,
     onOpenTerminal: () -> Unit,
     onAskAi: () -> Unit,
     onOpenAgent: () -> Unit,
@@ -183,12 +318,12 @@ private fun QuickActions(
     data class Action(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val run: () -> Unit)
     val actions = listOf(
         Action(Icons.Outlined.Add, stringResource(R.string.action_new_project), onNewProject),
+        Action(Icons.Outlined.FolderZip, stringResource(R.string.action_import_zip), onImportZip),
         Action(Icons.Outlined.Terminal, stringResource(R.string.action_terminal), onOpenTerminal),
         Action(Icons.AutoMirrored.Outlined.Chat, stringResource(R.string.action_ask_ai), onAskAi),
         Action(Icons.Outlined.SmartToy, stringResource(R.string.action_agent), onOpenAgent),
         Action(Icons.Outlined.Search, stringResource(R.string.action_search), onOpenSearch),
     )
-    // Pill buttons wrap naturally (FlowRow): no clipped Persian labels, tidy rows.
     androidx.compose.foundation.layout.FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(PfDimens.sm),
@@ -240,7 +375,7 @@ fun ProjectCard(project: Project, onClick: () -> Unit, onPin: (() -> Unit)? = nu
         ) {
             Surface(
                 shape = PfShapes.chip,
-                color = PfColors.accentOf("purple").soft,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
             ) {
                 Text(
                     project.language.take(3).uppercase(),

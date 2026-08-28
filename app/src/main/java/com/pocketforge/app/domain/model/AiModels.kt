@@ -11,6 +11,15 @@ object ProviderKind {
         ANTHROPIC -> ANTHROPIC
         else -> OPENAI
     }
+
+    /** Only OpenAI-compatible providers currently expose native function calling; others use the universal JSON tool protocol. */
+    fun supportsNativeTools(kind: String): Boolean = normalized(kind) == OPENAI
+
+    fun labelOf(kind: String): String = when (normalized(kind)) {
+        GEMINI -> "Gemini API"
+        ANTHROPIC -> "Claude API"
+        else -> "OpenAI Compatible"
+    }
 }
 
 /** AI provider configuration (spec §19). Keys are stored encrypted (spec §20). */
@@ -28,6 +37,7 @@ data class AiProviderConfig(
     val streaming: Boolean = true,
     val isDefault: Boolean = false,
     val kind: String = ProviderKind.OPENAI,
+    val systemPrompt: String = "",
 )
 
 /** Connection test result (spec §21). */
@@ -46,6 +56,19 @@ data class Conversation(
     val pinned: Boolean = false,
 )
 
+/** Workspace modes of the unified AI conversation (spec §2): chat | agent | plan. */
+object MessageMode {
+    const val CHAT = "chat"
+    const val AGENT = "agent"
+    const val PLAN = "plan"
+
+    fun normalized(raw: String?): String = when (raw?.lowercase()) {
+        AGENT -> AGENT
+        PLAN -> PLAN
+        else -> CHAT
+    }
+}
+
 data class ChatMessage(
     val id: Long,
     val conversationId: Long,
@@ -55,6 +78,8 @@ data class ChatMessage(
     val model: String? = null,
     val sources: List<String> = emptyList(),
     val attachedFiles: List<String> = emptyList(),
+    val mode: String = MessageMode.CHAT,
+    val agentSessionId: Long? = null,
 ) {
     enum class Role { SYSTEM, USER, ASSISTANT }
 }

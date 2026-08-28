@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -17,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.pocketforge.app.R
 import com.pocketforge.app.core.designsystem.PfColors
+import com.pocketforge.app.domain.model.ProviderKind
 import com.pocketforge.app.domain.model.ProviderTestResult
 import com.pocketforge.app.core.designsystem.PfDimens
 import com.pocketforge.app.core.designsystem.PfShapes
@@ -50,6 +53,7 @@ fun SettingsScreen(
     val testState by viewModel.testState.collectAsState()
     var editingProvider by remember { mutableStateOf<com.pocketforge.app.domain.model.AiProviderConfig?>(null) }
     var showNewProvider by remember { mutableStateOf(false) }
+    var deleteCandidate by remember { mutableStateOf<com.pocketforge.app.domain.model.AiProviderConfig?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         PfTopBar(title = stringResource(R.string.nav_settings), onBack = onBack)
@@ -145,6 +149,17 @@ fun SettingsScreen(
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PfDimens.sm)) {
                                 Text(p.name, style = MaterialTheme.typography.titleSmall)
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                                    shape = PfShapes.chip,
+                                ) {
+                                    Text(
+                                        ProviderKind.labelOf(p.kind),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
                                 if (p.isDefault) {
                                     Text(
                                         stringResource(R.string.provider_default),
@@ -188,6 +203,9 @@ fun SettingsScreen(
                                 TextButton(onClick = { editingProvider = p }) {
                                     Text(stringResource(R.string.action_edit), style = MaterialTheme.typography.labelSmall)
                                 }
+                            }
+                            TextButton(onClick = { deleteCandidate = p }) {
+                                Text(stringResource(R.string.action_delete), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -243,6 +261,34 @@ fun SettingsScreen(
                 }
             }
 
+            // ---------- Developer mode ----------
+            SectionHeader(stringResource(R.string.settings_developer))
+            SettingsCard {
+                SettingToggle(
+                    label = stringResource(R.string.settings_developer_toggle),
+                    checked = settings.developerMode,
+                    onChange = { viewModel.update { s -> s.copy(developerMode = it) } },
+                )
+                if (settings.developerMode) {
+                    val diagnostics = remember { viewModel.diagnostics() }
+                    for ((k, v) in diagnostics) {
+                        Row {
+                            Text(
+                                "$k: ",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                v,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = com.pocketforge.app.core.designsystem.JetBrainsMono,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+
             // ---------- Security / About ----------
             SectionHeader(stringResource(R.string.settings_security))
             SettingsCard {
@@ -254,7 +300,7 @@ fun SettingsScreen(
             }
             SectionHeader(stringResource(R.string.settings_about))
             SettingsCard {
-                Text("PocketForge 1.0.0", style = MaterialTheme.typography.titleSmall)
+                Text("PocketForge 1.2.0", style = MaterialTheme.typography.titleSmall)
                 Text(
                     stringResource(R.string.settings_about_body),
                     style = MaterialTheme.typography.bodySmall,
@@ -263,6 +309,23 @@ fun SettingsScreen(
             }
             Spacer(Modifier.padding(PfDimens.xl))
         }
+    }
+
+    if (deleteCandidate != null) {
+        AlertDialog(
+            onDismissRequest = { deleteCandidate = null },
+            title = { Text(stringResource(R.string.delete_title)) },
+            text = { Text(stringResource(R.string.delete_provider_body, deleteCandidate?.name ?: "")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteCandidate?.let { viewModel.deleteProvider(it.id) }
+                    deleteCandidate = null
+                }) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteCandidate = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
     }
 
     if (showNewProvider || editingProvider != null) {

@@ -31,6 +31,12 @@ interface TerminalEngine {
     fun resize(cols: Int, rows: Int)
     fun kill()
     fun isAlive(): Boolean
+    /** Sends SIGINT to the foreground children of the shell (Ctrl+C). */
+    fun sendInterrupt() {}
+    /** Sends EOF semantics (Ctrl+D): writes exit to interactive shell. */
+    fun sendEof() {}
+    /** Returns the OS pid of the shell process (for /proc-based child control). */
+    fun shellPid(): Int = -1
 }
 
 class ShellSession private constructor(
@@ -45,9 +51,11 @@ class ShellSession private constructor(
     private var process: Process? = null
     private var stdin: OutputStreamWriter? = null
     private val alive = AtomicBoolean(false)
+    @Volatile private var capturedPid: Int = -1
 
     companion object {
         val SHELL_CANDIDATES = listOf("/system/bin/sh", "/system/xbin/sh", "/bin/sh")
+        val SHELL_PROC_NAMES = setOf("sh", "mksh", "toybox", "ash")
         val DEFAULT_PATH = buildString {
             append("/product/bin:/overlay/bin:/system/bin:/system/xbin")
             append(":/odm/bin:/vendor/bin:/system/vendor/bin")
@@ -89,6 +97,7 @@ class ShellSession private constructor(
 
                 val proc = pb.start()
                 process = proc
+                captureShellPid()
                 alive.set(true)
                 stdin = OutputStreamWriter(proc.outputStream, Charsets.UTF_8)
                 onReady?.invoke(true)
@@ -156,7 +165,6 @@ class ShellSession private constructor(
 
     override fun write(command: String) {
         scope.launch(io) {
-            push(TerminalLine(command, TerminalLine.Stream.STDIN))
             val w = stdin
             if (w == null || !isAlive()) {
                 push(TerminalLine("— session closed —", TerminalLine.Stream.SYSTEM))
@@ -174,6 +182,48 @@ class ShellSession private constructor(
             }
         }
     }
+
+    /**
+     * Captures the shell's OS pid right after spawn: the newest child of this app
+     * whose executable is a shell (deterministic at spawn time, no pid() API needed).
+     */
+    private fun captureShellPid() {
+        runCatching {
+            val myPid = android.os.Process.myPid()
+            capturedPid = ProcessKiller.list()
+                .filter { it.ppid == myPid && it.comm in SHELL_PROC_NAMES }
+                .maxByOrNull { it.pid }?.pid ?: -1
+        }
+    }
+
+    /** Ctrl+C: SIGKILL the whole child tree of the shell (real interrupt for piped shells). */
+    override fun sendInterrupt() {
+        val pid = capturedPid
+        if (pid <= 0) return
+        scope.launch(io) {
+            val n = ProcessKiller.killTree(pid)
+            push(
+                if (n > 0) TerminalLine("^C — stopped $n running process(es)", TerminalLine.Stream.SYSTEM)
+                else TerminalLine("^C — no running foreground process", TerminalLine.Stream.SYSTEM)
+            )
+        }
+    }
+
+    /** Ctrl+D on a persistent shell closes it gracefully. */
+    override fun sendEof() {
+        scope.launch(io) {
+            push(TerminalLine("exit", TerminalLine.Stream.STDIN))
+            val w = stdin
+            try {
+                w?.write("exit\n")
+                w?.flush()
+            } catch (_: IOException) {
+                kill()
+            }
+        }
+    }
+
+    override fun shellPid(): Int = capturedPid
 
     override fun resize(cols: Int, rows: Int) { /* PTY-only feature */ }
 
@@ -201,12 +251,20 @@ class CommandRunner @Inject constructor(
 ) {
     data class RunResult(val exitCode: Int, val stdout: String, val stderr: String)
 
+    @Volatile private var activeProcess: Process? = null
+
+    /** Kills the currently running one-shot command (terminal Ctrl+C in per-command mode). */
+    fun killActive() {
+        runCatching { activeProcess?.destroyForcibly() }
+    }
+
     suspend fun run(cwd: File, command: String, timeoutMs: Long = 30_000): RunResult = withContext(io) {
         val sh = ShellSession.SHELL_CANDIDATES.firstOrNull { File(it).canExecute() } ?: "/system/bin/sh"
         val pb = ProcessBuilder(sh, "-c", command).directory(cwd)
         pb.environment()["PATH"] = ShellSession.DEFAULT_PATH
         pb.environment()["HOME"] = cwd.absolutePath
         val proc = pb.start()
+        activeProcess = proc
         val out = StringBuilder()
         val err = StringBuilder()
         val tOut = Thread { runCatching { proc.inputStream.bufferedReader().forEachLine { out.appendLine(it) } } }
@@ -215,6 +273,7 @@ class CommandRunner @Inject constructor(
         val done = CountDownLatch(1)
         Thread { runCatching { proc.waitFor() }; done.countDown() }.start()
         val finished = done.await(timeoutMs, TimeUnit.MILLISECONDS)
+        activeProcess = null
         if (!finished) {
             proc.destroyForcibly()
             RunResult(-1, out.toString(), (if (err.isNotEmpty()) err.toString() + "\n" else "") + "timeout after ${timeoutMs}ms")

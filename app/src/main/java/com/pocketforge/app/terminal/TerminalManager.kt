@@ -1,5 +1,6 @@
 package com.pocketforge.app.terminal
 
+import com.pocketforge.app.data.fs.WorkspaceBus
 import com.pocketforge.app.domain.model.TerminalLine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineDispatcher
@@ -13,12 +14,18 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Multi-session / multi-tab terminal manager (spec §14).
+ * Multi-session / multi-tab terminal manager (spec §14, v1.2.0 overhaul).
  * All UI surfaces (Terminal screen, Agent run_command, build system) share this engine.
  *
- * Reliability (v1.1.0): if the persistent shell cannot spawn on a given device
- * (OEM restriction), the manager transparently switches that tab to per-command
+ * Reliability: if the persistent shell cannot spawn on a given device (OEM
+ * restriction), the manager transparently switches that tab to per-command
  * execution (sh -c) so commands ALWAYS produce output.
+ *
+ * v1.2.0 additions:
+ *  - per-session command history (shared, survives tab switches)
+ *  - Ctrl+C (real /proc child-kill) and Ctrl+D routing
+ *  - friendly "command unavailable" detection (raw line preserved for Developer Mode)
+ *  - WorkspaceBus bumps so File Manager/Search instantly see terminal mutations
  */
 @Singleton
 class TerminalManager @Inject constructor(
@@ -31,6 +38,7 @@ class TerminalManager @Inject constructor(
         val cwd: String,
         val lines: List<TerminalLine> = emptyList(),
         val alive: Boolean = false,
+        val perCommandMode: Boolean = false,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + io)
@@ -38,19 +46,25 @@ class TerminalManager @Inject constructor(
     private val buffers = ConcurrentHashMap<String, MutableList<TerminalLine>>()
     private val cwds = ConcurrentHashMap<String, String>()
     private val startDirs = ConcurrentHashMap<String, File>()
+    private val titles = ConcurrentHashMap<String, String>()
     private val ready = ConcurrentHashMap<String, Boolean>()
     private val perCommandMode = ConcurrentHashMap<String, Boolean>()
 
     private val _tabs = MutableStateFlow<List<Tab>>(emptyList())
     val tabs: StateFlow<List<Tab>> = _tabs
 
-    private val MAX_LINES = 3000
+    private val _history = MutableStateFlow<List<String>>(emptyList())
+    val history: StateFlow<List<String>> = _history
 
-    fun createSession(startDir: File, title: String): String {
+    private val MAX_LINES = 3000
+    private val MAX_HISTORY = 200
+
+    fun createSession(startDir: File, title: String = shellTitle(startDir)): String {
         val id = "term-${System.currentTimeMillis()}"
         buffers[id] = mutableListOf()
         cwds[id] = startDir.absolutePath
         startDirs[id] = startDir
+        titles[id] = title
         // absence of ready[id] means "not reported yet"
         perCommandMode[id] = false
         val session = ShellSession.start(
@@ -75,6 +89,8 @@ class TerminalManager @Inject constructor(
 
     fun write(sessionId: String, command: String) {
         scope.launch(io) {
+            // Echo the command exactly once, from the manager (single source of truth).
+            appendLine(sessionId, TerminalLine(command, TerminalLine.Stream.STDIN))
             // Wait until the shell reports readiness (max 3s) before routing.
             var waited = 0
             while (ready[sessionId] == null && waited < 3000 && perCommandMode[sessionId] != true) {
@@ -88,14 +104,46 @@ class TerminalManager @Inject constructor(
             } else {
                 sessions[sessionId]?.write(command)
             }
-            kotlinx.coroutines.delay(200)
+            kotlinx.coroutines.delay(250)
             detectCwd(sessionId, command)
+            rememberCommand(command)
+            WorkspaceBus.bump()
         }
+    }
+
+    /** Ctrl+C: interrupt running children (persistent mode) or kill one-shot process. */
+    fun interrupt(sessionId: String) {
+        val s = sessions[sessionId]
+        if (s != null && s.isAlive() && perCommandMode[sessionId] != true) {
+            s.sendInterrupt()
+        } else {
+            runner.killActive()
+            appendLine(sessionId, TerminalLine("^C", TerminalLine.Stream.SYSTEM))
+        }
+    }
+
+    /** Ctrl+D: end the interactive shell. */
+    fun sendEof(sessionId: String) {
+        sessions[sessionId]?.sendEof()
+    }
+
+    fun clear(sessionId: String) {
+        buffers[sessionId]?.let { buf ->
+            synchronized(buf) { buf.clear() }
+            appendLine(sessionId, TerminalLine("— cleared —", TerminalLine.Stream.SYSTEM))
+        }
+    }
+
+    private fun rememberCommand(command: String) {
+        val trimmed = command.trim()
+        if (trimmed.isEmpty()) return
+        val current = _history.value
+        if (current.lastOrNull() == trimmed) return
+        _history.value = (current + trimmed).takeLast(MAX_HISTORY)
     }
 
     /** Fallback execution path: one sh -c process per command. */
     private suspend fun runPerCommand(sessionId: String, command: String) {
-        appendLine(sessionId, TerminalLine(command, TerminalLine.Stream.STDIN))
         val cwd = File(cwds[sessionId] ?: startDirs[sessionId]?.absolutePath ?: "/")
         val result = runner.run(cwd, command, timeoutMs = 60_000)
         result.stdout.lines().filter { it.isNotBlank() }.forEach {
@@ -104,7 +152,9 @@ class TerminalManager @Inject constructor(
         result.stderr.lines().filter { it.isNotBlank() }.forEach {
             appendLine(sessionId, TerminalLine(it, TerminalLine.Stream.STDERR))
         }
-        appendLine(sessionId, TerminalLine("— exit ${result.exitCode} —", TerminalLine.Stream.SYSTEM))
+        if (result.exitCode != 0) {
+            appendLine(sessionId, TerminalLine("— exit ${result.exitCode} —", TerminalLine.Stream.SYSTEM))
+        }
     }
 
     private fun detectCwd(sessionId: String, command: String) {
@@ -115,6 +165,7 @@ class TerminalManager @Inject constructor(
             val resolved = File(base).resolve(if (target == "~") "." else target)
             val path = runCatching { resolved.canonicalPath }.getOrDefault(base)
             cwds[sessionId] = path
+            titles[sessionId] = shellTitleFromPath(path)
             refreshTab(sessionId)
         }
     }
@@ -127,6 +178,7 @@ class TerminalManager @Inject constructor(
         buffers.remove(sessionId)
         cwds.remove(sessionId)
         startDirs.remove(sessionId)
+        titles.remove(sessionId)
         ready.remove(sessionId)
         perCommandMode.remove(sessionId)
         refreshTabs()
@@ -140,8 +192,7 @@ class TerminalManager @Inject constructor(
 
     fun hasAny(): Boolean = sessions.isNotEmpty()
 
-    /** Runs a quick command in the session synchronously and appends output (used by Agent terminal view). */
-    private fun appendLine(id: String, line: TerminalLine) {
+    fun appendLine(id: String, line: TerminalLine) {
         buffers[id]?.let { buf ->
             synchronized(buf) {
                 buf.add(line)
@@ -160,12 +211,20 @@ class TerminalManager @Inject constructor(
         for ((id, buf) in buffers) {
             list += Tab(
                 id = id,
-                title = sessions[id]?.let { _ -> "sh" } ?: "closed",
+                title = titles[id] ?: shellTitleFromPath(cwds[id] ?: "/"),
                 cwd = cwds[id] ?: "/",
                 lines = synchronized(buf) { buf.toList() },
                 alive = sessions[id]?.isAlive() == true,
+                perCommandMode = perCommandMode[id] == true,
             )
         }
         _tabs.value = list.sortedBy { it.id }
+    }
+
+    companion object {
+        fun shellTitle(dir: File): String = shellTitleFromPath(dir.absolutePath)
+
+        fun shellTitleFromPath(path: String): String =
+            path.trimEnd('/').substringAfterLast('/').ifBlank { "/" }.take(16)
     }
 }

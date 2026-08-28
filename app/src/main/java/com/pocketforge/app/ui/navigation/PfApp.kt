@@ -1,8 +1,6 @@
 package com.pocketforge.app.ui.navigation
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -21,8 +19,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.pocketforge.app.R
-import com.pocketforge.app.ui.agent.AgentScreen
-import com.pocketforge.app.ui.chat.ChatScreen
+import com.pocketforge.app.ui.ai.AiWorkspaceScreen
+import com.pocketforge.app.ui.ai.WorkspaceMode
 import com.pocketforge.app.ui.command.CommandPaletteSheet
 import com.pocketforge.app.ui.git.GitScreen
 import com.pocketforge.app.ui.home.HomeScreen
@@ -32,7 +30,7 @@ import com.pocketforge.app.ui.settings.SettingsScreen
 import com.pocketforge.app.ui.terminal.TerminalScreen
 import com.pocketforge.app.ui.workspace.WorkspaceScreen
 
-/** App scaffold: bottom navigation + NavHost (mobile-first, spec §8). */
+/** App scaffold: bottom navigation + NavHost (mobile-first, spec §8, v1.2.0). */
 @Composable
 fun PfApp(
     languageTag: String,
@@ -61,11 +59,11 @@ fun PfApp(
                 HomeScreen(
                     onOpenProject = { navController.navigate(Routes.workspace(it)) },
                     onOpenProjects = { navController.navigate(Routes.PROJECTS) },
-                    onOpenChat = { navController.navigate(Routes.chat(null, it)) },
+                    onOpenAi = { projectId, mode -> navController.navigate(Routes.ai(projectId = projectId, mode = mode)) },
                     onOpenTerminal = { navController.navigate(Routes.terminal(null)) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                     onOpenSearch = { navController.navigate(Routes.search(null)) },
-                    onOpenAgent = { navController.navigate(Routes.agent(null)) },
+                    onOpenGit = { navController.navigate(Routes.git(null)) },
                     onOpenCommandPalette = { navController.navigate(Routes.palette(null)) },
                 )
             }
@@ -83,8 +81,7 @@ fun PfApp(
                 WorkspaceScreen(
                     projectId = projectId,
                     onBack = { navController.popBackStack() },
-                    onOpenChat = { navController.navigate(Routes.chat(null, projectId)) },
-                    onOpenAgent = { navController.navigate(Routes.agent(projectId)) },
+                    onOpenAi = { navController.navigate(Routes.ai(projectId = projectId)) },
                     onOpenTerminal = { navController.navigate(Routes.terminal(projectId)) },
                     onOpenGit = { navController.navigate(Routes.git(projectId)) },
                     onOpenSearch = { navController.navigate(Routes.search(projectId)) },
@@ -93,30 +90,25 @@ fun PfApp(
                 )
             }
             composable(
-                Routes.CHAT,
+                Routes.AI,
                 arguments = listOf(
                     navArgument("conversationId") { type = NavType.LongType; defaultValue = -1L },
                     navArgument("projectId") { type = NavType.LongType; defaultValue = -1L },
+                    navArgument("mode") { type = NavType.StringType; defaultValue = "chat" },
                 ),
             ) { entry ->
                 val convId = entry.arguments?.getLong("conversationId") ?: -1L
                 val projectId = entry.arguments?.getLong("projectId") ?: -1L
-                ChatScreen(
+                val mode = entry.arguments?.getString("mode") ?: "chat"
+                AiWorkspaceScreen(
                     projectId = projectId.takeIf { it > 0 },
                     initialConversationId = convId.takeIf { it > 0 },
+                    initialMode = when (mode.lowercase()) {
+                        "agent" -> WorkspaceMode.AGENT
+                        "plan" -> WorkspaceMode.PLAN
+                        else -> null
+                    },
                     onBack = { navController.popBackStack() },
-                    onOpenPalette = { navController.navigate(Routes.palette(projectId.takeIf { it > 0 })) },
-                )
-            }
-            composable(
-                Routes.AGENT,
-                arguments = listOf(navArgument("projectId") { type = NavType.LongType; defaultValue = -1L }),
-            ) { entry ->
-                val projectId = entry.arguments?.getLong("projectId") ?: -1L
-                AgentScreen(
-                    projectId = projectId.takeIf { it > 0 },
-                    onBack = { navController.popBackStack() },
-                    onOpenTerminal = { navController.navigate(Routes.terminal(projectId.takeIf { it > 0 })) },
                 )
             }
             composable(
@@ -127,7 +119,10 @@ fun PfApp(
                 TerminalScreen(
                     projectId = projectId.takeIf { it > 0 },
                     onBack = { navController.popBackStack() },
-                    onAskAi = { text -> navController.navigate(Routes.chat(null, projectId.takeIf { it > 0 })) },
+                    onAskAi = { text ->
+                        // Hand the error line to the AI workspace in chat mode (spec §14 ask-AI).
+                        navController.navigate(Routes.ai(projectId = projectId.takeIf { it > 0 }))
+                    },
                 )
             }
             composable(
@@ -180,7 +175,8 @@ fun PfApp(
 private fun PfBottomBar(navController: NavHostController, currentRoute: String) {
     NavigationBar {
         for (dest in BottomDestinations.items) {
-            val selected = currentRoute.startsWith(dest.route.substringBefore('?'))
+            val selected = currentRoute == dest.route ||
+                    (dest.route == Routes.HOME && currentRoute.isEmpty())
             NavigationBarItem(
                 selected = selected,
                 onClick = {

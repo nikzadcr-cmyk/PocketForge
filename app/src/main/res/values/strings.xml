@@ -223,4 +223,57 @@
     <string name="crash_banner_body">A crash report was saved on this device. Copy or share the trace so the issue can be fixed.</string>
     <string name="crash_banner_view">View trace</string>
     <string name="action_dismiss">Dismiss</string>
+    <!-- v1.2.0 — unified AI workspace -->
+    <string name="nav_ai">AI</string>
+    <string name="nav_more">More</string>
+    <string name="ws_title">AI Workspace</string>
+    <string name="ws_mode_chat">Chat</string>
+    <string name="ws_mode_agent">Agent</string>
+    <string name="ws_mode_plan">Plan</string>
+    <string name="ws_input_hint_chat">Message the AI…</string>
+    <string name="ws_input_hint_agent">Describe a task for the Agent…</string>
+    <string name="ws_input_hint_plan">What should be planned?</string>
+    <string name="ws_handoff_agent">Continue in Agent</string>
+    <string name="ws_start_plan">Start plan</string>
+    <string name="ws_badge_plan">PLAN</string>
+    <string name="ws_badge_agent">AGENT</string>
+    <string name="ws_sources">%1$d sources</string>
+    <string name="ws_sources_found">%1$d sources found</string>
+    <string name="ws_searching">Searching web…</string>
+    <string name="ws_web_search">Web search</string>
+    <string name="ws_attach">Attach file</string>
+    <string name="ws_attach_title">Attach project file</string>
+    <string name="ws_attach_empty">No project is open — open a project to attach files.</string>
+    <string name="ws_model_title">Model</string>
+    <string name="ws_providers">Providers</string>
+    <string name="ws_models">Models</string>
+    <string name="ws_fetch_models">Fetch models</string>
+    <string name="ws_not_configured">Not configured</string>
+    <string name="ws_no_provider_hint">Add a provider in Settings → AI Providers.</string>
+    <string name="agent_card_working">Agent working…</string>
+    <string name="agent_card_activity">Agent activity</string>
+    <!-- v1.2.0 — terminal -->
+    <string name="term_command_unavailable_title">Command unavailable</string>
+    <string name="term_command_unavailable_body">`%1$s` is not available in the PocketForge environment.</string>
+    <string name="term_learn_more">Learn more</string>
+    <string name="term_env_title">About this terminal</string>
+    <string name="term_env_body">A real user-space shell (Android toybox) with no root access. Available: ls, cd, pwd, mkdir, rm, cp, mv, cat, echo, grep, find, sed, head, tail, sort, wc, tar, zip, git and more. There is no apt/package manager on Android — PocketForge does not fake one.</string>
+    <string name="term_clear">Clear scrollback</string>
+    <string name="term_kill_session">Close session</string>
+    <string name="action_close_tab">Close tab</string>
+    <string name="action_paste">Paste</string>
+    <string name="action_ok">OK</string>
+    <!-- v1.2.0 — home dashboard -->
+    <string name="home_recent_ai">Recent AI sessions</string>
+    <string name="home_ai_provider">AI provider</string>
+    <string name="home_terminals">Terminals</string>
+    <string name="home_no_terminals">No active session</string>
+    <plurals name="home_terminals_active">
+        <item quantity="one">%1$d active session</item>
+        <item quantity="other">%1$d active sessions</item>
+    </plurals>
+    <string name="settings_developer">Developer mode</string>
+    <string name="settings_developer_toggle">Show diagnostics and raw output</string>
+    <string name="provider_system_prompt">System prompt (optional)</string>
+    <string name="delete_provider_body">Delete provider "%1$s"? The stored API key will be removed from this device.</string>
 </resources>

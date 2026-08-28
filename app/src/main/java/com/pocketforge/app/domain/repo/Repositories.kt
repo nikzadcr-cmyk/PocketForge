@@ -49,7 +49,7 @@ interface ChatRepository {
     suspend fun newConversation(projectId: Long?, title: String): Conversation
     suspend fun renameConversation(id: Long, title: String)
     suspend fun deleteConversation(id: Long)
-    suspend fun appendMessage(conversationId: Long, role: ChatMessage.Role, content: String, model: String? = null, sources: List<String> = emptyList(), attached: List<String> = emptyList()): ChatMessage
+    suspend fun appendMessage(conversationId: Long, role: ChatMessage.Role, content: String, model: String? = null, sources: List<String> = emptyList(), attached: List<String> = emptyList(), mode: String = com.pocketforge.app.domain.model.MessageMode.CHAT, agentSessionId: Long? = null): ChatMessage
     suspend fun updateMessage(id: Long, content: String)
     suspend fun deleteMessage(id: Long)
     suspend fun message(id: Long): ChatMessage?

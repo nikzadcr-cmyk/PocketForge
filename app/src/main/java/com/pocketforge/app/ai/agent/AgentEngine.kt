@@ -11,11 +11,15 @@ import com.pocketforge.app.data.repo.ProviderRepositoryImpl
 import com.pocketforge.app.domain.model.AgentActivityItem
 import com.pocketforge.app.domain.model.AgentPermission
 import com.pocketforge.app.domain.model.AgentSessionInfo
+import com.pocketforge.app.domain.model.AiProviderConfig
 import com.pocketforge.app.domain.model.AiStreamEvent
+import com.pocketforge.app.domain.model.AppNotification
 import com.pocketforge.app.domain.model.LlmMessage
+import com.pocketforge.app.domain.model.LlmToolCall
 import com.pocketforge.app.domain.model.LlmToolSpec
 import com.pocketforge.app.domain.model.PermissionRequest
 import com.pocketforge.app.domain.model.Project
+import com.pocketforge.app.domain.model.ProviderKind
 import com.pocketforge.app.domain.model.ToolResult
 import com.pocketforge.app.domain.repo.AgentRepository
 import com.pocketforge.app.domain.repo.NotificationRepository
@@ -24,7 +28,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -32,6 +35,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.ConcurrentHashMap
@@ -39,12 +43,26 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 
+/** Emitted when an agent run reaches a terminal state. */
+data class AgentFinishedEvent(
+    val sessionId: Long,
+    val conversationId: Long?,
+    val state: AgentSessionInfo.State,
+    val finalText: String,
+)
+
 /**
- * Tool-based Agent orchestrator (spec §22):
- *   User goal -> AgentEngine loop -> LLM (function calling) -> PermissionManager -> Tools -> result -> LLM -> ...
+ * Tool-based Agent orchestrator (spec §22, v1.2.0 unified workspace):
+ *   User goal -> AgentEngine loop -> LLM -> PermissionManager -> Tools -> result -> LLM -> ...
  *
- * The engine records a live activity trail, persists sessions, supports
- * cancellation and can run inside a foreground service (background agent).
+ * Tool-protocol support is provider-aware:
+ *  - OpenAI-compatible providers: native function calling (tools parameter).
+ *  - Gemini / Claude / GLM / local models: universal JSON tool protocol — the model
+ *    emits fenced {"tool": ..., "args": {...}} blocks that the engine parses and
+ *    executes, feeding results back until the final answer.
+ *
+ * The engine records a live activity trail, supports cancellation, optional
+ * conversation linkage (one AI Workspace) and runs headless from any screen.
  */
 @Singleton
 class AgentEngine @Inject constructor(
@@ -62,6 +80,7 @@ class AgentEngine @Inject constructor(
 
     data class RunningState(
         val sessionId: Long,
+        val conversationId: Long?,
         val goal: String,
         val projectName: String?,
         val step: Int = 0,
@@ -77,8 +96,8 @@ class AgentEngine @Inject constructor(
     private val _liveActivity = MutableStateFlow<List<AgentActivityItem>>(emptyList())
     val liveActivity: StateFlow<List<AgentActivityItem>> = _liveActivity
 
-    private val _events = MutableSharedFlow<String>(extraBufferCapacity = 16)
-    val events: SharedFlow<String> = _events
+    private val _events = MutableSharedFlow<AgentFinishedEvent>(extraBufferCapacity = 16)
+    val events: SharedFlow<AgentFinishedEvent> = _events
 
     private val jobs = ConcurrentHashMap<Long, Job>()
     private val permissionGates = ConcurrentHashMap<Long, PermissionGate>()
@@ -98,7 +117,12 @@ class AgentEngine @Inject constructor(
 
     fun isRunning(): Boolean = _running.value != null
 
-    fun start(project: Project?, goal: String, provider: com.pocketforge.app.domain.model.AiProviderConfig) {
+    fun start(
+        project: Project?,
+        goal: String,
+        provider: AiProviderConfig,
+        conversationId: Long? = null,
+    ) {
         if (isRunning()) return
         scope.launch {
             val session = agentRepo.startSession(project?.id, goal)
@@ -118,21 +142,35 @@ class AgentEngine @Inject constructor(
                 }
             }
 
-            _running.value = RunningState(session.id, goal, project?.name)
+            _running.value = RunningState(session.id, conversationId, goal, project?.name)
             val job = scope.launch {
+                var finished = AgentSessionInfo.State.COMPLETED
+                var finalText = ""
                 try {
-                    runLoop(session.id, project, goal, provider, tools, ::log)
+                    val (state, text) = runLoop(session.id, project, goal, provider, tools, ::log)
+                    finished = state
+                    finalText = text
                 } catch (e: CancellationException) {
                     log(null, "Cancelled", "Agent stopped by user", AgentActivityItem.State.CANCELLED)
                     agentRepo.finishSession(session.id, AgentSessionInfo.State.CANCELLED)
+                    finished = AgentSessionInfo.State.CANCELLED
+                    finalText = "_Agent stopped by user._"
                 } catch (e: Exception) {
                     log(null, "Failed", e.message ?: "unknown error", AgentActivityItem.State.FAILED)
                     agentRepo.finishSession(session.id, AgentSessionInfo.State.FAILED)
+                    finished = AgentSessionInfo.State.FAILED
+                    finalText = "_Agent failed: ${e.message ?: "unknown error"}_"
                 } finally {
                     _running.value = null
                     _pendingPermission.value = null
                     permissions.clearSessionApprovals()
-                    _events.tryEmit("finished")
+                    if (finalText.isBlank()) finalText = when (finished) {
+                        AgentSessionInfo.State.COMPLETED -> "_Agent finished._"
+                        else -> "_Agent ${finished.name.lowercase()}._"
+                    }
+                    _events.tryEmit(
+                        AgentFinishedEvent(session.id, conversationId, finished, finalText)
+                    )
                 }
             }
             jobs[session.id] = job
@@ -145,24 +183,28 @@ class AgentEngine @Inject constructor(
         language = "Scratch", createdAt = 0, updatedAt = 0,
     )
 
+    /** Runs the tool loop; returns the terminal state and final assistant text. */
     private suspend fun runLoop(
         sessionId: Long,
         project: Project?,
         goal: String,
-        providerConfig: com.pocketforge.app.domain.model.AiProviderConfig,
+        providerConfig: AiProviderConfig,
         tools: AgentTools,
         log: (String?, String, String, AgentActivityItem.State) -> Unit,
-    ) {
-        val live = providerRepo.toLiveProvider(providerConfig) as OpenAiCompatibleProvider
-        val systemPrompt = buildSystemPrompt(project, tools)
+    ): Pair<AgentSessionInfo.State, String> {
+        val live = providerRepo.toLiveProvider(providerConfig)
+        val useNativeTools = ProviderKind.supportsNativeTools(providerConfig.kind) &&
+                live is OpenAiCompatibleProvider
+        val systemPrompt = buildSystemPrompt(project, tools, useNativeTools)
 
         val messages = mutableListOf(
             LlmMessage("system", systemPrompt),
             LlmMessage("user", goal),
         )
 
-        log(null, "Agent started", "goal: $goal", AgentActivityItem.State.DONE)
+        log(null, "Agent started", goal.take(160), AgentActivityItem.State.DONE)
 
+        var lastAssistantText = ""
         var step = 0
         val maxSteps = 24
         while (step < maxSteps) {
@@ -171,12 +213,12 @@ class AgentEngine @Inject constructor(
             log(null, "Thinking…", "step $step/$maxSteps", AgentActivityItem.State.RUNNING)
 
             val toolCallEvents = mutableListOf<AiStreamEvent.ToolCall>()
-            var assistantText = StringBuilder()
+            val assistantText = StringBuilder()
             var failed: AppError? = null
 
             val stream = live.stream(
                 messages = messages,
-                tools = tools.defs().map { LlmToolSpec(it.name, it.description, it.parametersSchema) },
+                tools = if (useNativeTools) tools.defs().map { LlmToolSpec(it.name, it.description, it.parametersSchema) } else emptyList(),
                 temperature = providerConfig.temperature,
                 topP = providerConfig.topP,
                 maxTokens = providerConfig.maxTokens,
@@ -193,98 +235,151 @@ class AgentEngine @Inject constructor(
             failed?.let { err ->
                 log(null, "AI error", "${err.kind.name}: ${err.debugMessage.orEmpty().take(160)}", AgentActivityItem.State.FAILED)
                 agentRepo.finishSession(sessionId, AgentSessionInfo.State.FAILED)
-                return
+                return AgentSessionInfo.State.FAILED to
+                        "_AI request failed: ${err.debugMessage ?: err.kind.name}_"
             }
 
-            val toolCalls = OpenAiCompatibleProvider.mergeToolCalls(toolCallEvents)
+            val text = assistantText.toString()
+            if (text.isNotBlank()) lastAssistantText = text
 
-            if (toolCalls.isEmpty()) {
-                val finalText = assistantText.toString().ifBlank { "(no output)" }
-                messages += LlmMessage("assistant", finalText)
+            // ---- resolve tool calls for this turn -------------------------------
+            val nativeCalls: List<LlmToolCall> = if (useNativeTools) {
+                OpenAiCompatibleProvider.mergeToolCalls(toolCallEvents)
+            } else {
+                emptyList()
+            }
+            val jsonCall: JsonToolCall? = if (!useNativeTools) parseJsonToolCall(text) else null
+
+            if (nativeCalls.isEmpty() && jsonCall == null) {
+                val finalText = text.ifBlank { lastAssistantText.ifBlank { "(no output)" } }
                 log(null, "Agent finished", finalText.take(200), AgentActivityItem.State.DONE)
                 agentRepo.finishSession(sessionId, AgentSessionInfo.State.COMPLETED)
-                notifications.add("Agent finished", finalText.take(120), com.pocketforge.app.domain.model.AppNotification.Kind.AGENT)
-                return
+                notifications.add(
+                    "Agent finished", finalText.take(120), AppNotification.Kind.AGENT
+                )
+                return AgentSessionInfo.State.COMPLETED to finalText
             }
 
-            // feed assistant tool_call turn back
-            messages += LlmMessage(
-                role = "assistant",
-                content = assistantText.toString().ifBlank { null },
-                toolCalls = toolCalls.map { com.pocketforge.app.domain.model.LlmToolCall(it.id, it.name, it.arguments) },
-            )
+            // ---- execute each tool call under the permission policy -------------
+            data class Executed(val id: String, val name: String, val output: String)
 
-            for (call in toolCalls) {
-                val args: Map<String, String> = parseArgs(call.arguments)
-                val permission = tools.permissionOf(call.name) ?: AgentPermission.SYSTEM
-                val summary = describeAction(call.name, args)
-                val dangerous = permission == AgentPermission.EXECUTE &&
-                        PermissionManager.classifyCommand(commandRunner, args["command"] ?: "") ||
-                        permission == AgentPermission.DELETE ||
-                        permission == AgentPermission.ROOT ||
-                        permission == AgentPermission.SYSTEM
+            val executed = mutableListOf<Executed>()
 
-                val key = PermissionManager.actionKey(call.name, call.arguments)
-                val decision = permissions.evaluate(call.name, permission, key, summary, dangerous)
-                var allowed = decision.allowed
-
-                if (decision.needsUserApproval) {
-                    log(call.name, "Needs approval", summary, AgentActivityItem.State.AWAITING_PERMISSION)
-                    val gate = PermissionGate()
-                    permissionGates[sessionId] = gate
-                    _pendingPermission.value = PermissionRequest(
-                        id = sessionId, toolName = call.name, permission = permission,
-                        summary = summary, detail = args.toString(), dangerous = dangerous,
-                    )
-                    val (granted, remember) = gate.await()
-                    permissionGates.remove(sessionId)
-                    _pendingPermission.value = null
-                    if (granted) {
-                        permissions.approve(key, remember)
-                        allowed = true
-                    } else {
-                        allowed = false
-                    }
+            if (useNativeTools) {
+                messages += LlmMessage(
+                    role = "assistant",
+                    content = text.ifBlank { null },
+                    toolCalls = nativeCalls,
+                )
+                for (call in nativeCalls) {
+                    val args = parseArgs(call.arguments)
+                    val outcome = executeTool(call.name, args, tools, sessionId, log, call.id, call.arguments)
+                    executed += Executed(call.id, call.name, outcome.first)
+                    if (outcome.second != null) messages += outcome.second!!
                 }
-
-                if (!allowed && decision.needsUserApproval) {
-                    messages += LlmMessage("tool", "Permission denied by user for: ${call.name}", toolCallId = call.id, name = call.name)
-                    log(call.name, "Denied", summary, AgentActivityItem.State.FAILED)
-                    continue
-                }
-                if (!allowed && !decision.needsUserApproval) {
-                    messages += LlmMessage("tool", "Blocked by permission policy: ${decision.reason}", toolCallId = call.id, name = call.name)
-                    log(call.name, "Blocked", decision.reason, AgentActivityItem.State.FAILED)
-                    continue
-                }
-
-                log(call.name, "Running", summary, AgentActivityItem.State.RUNNING)
-                val handler = tools.get(call.name)
-                val result: ToolResult = if (handler == null) {
-                    ToolResult.Err("Unknown tool: ${call.name}")
-                } else {
-                    try {
-                        handler(args)
-                    } catch (e: Exception) {
-                        ToolResult.Err(e.message ?: "tool crashed")
-                    }
-                }
-
-                val output = when (result) {
-                    is ToolResult.Ok -> result.output
-                    is ToolResult.Err -> "ERROR: ${result.message}"
-                }
-                messages += LlmMessage("tool", output.take(12_000), toolCallId = call.id, name = call.name)
-                log(
-                    call.name, if (result is ToolResult.Ok) "Done" else "Failed",
-                    output.take(240),
-                    if (result is ToolResult.Ok) AgentActivityItem.State.DONE else AgentActivityItem.State.FAILED,
+            } else {
+                val call = jsonCall!!
+                val args = call.args
+                messages += LlmMessage("assistant", text)
+                val outcome = executeTool(call.tool, args, tools, sessionId, log)
+                executed += Executed("json", call.tool, outcome.first)
+                // Universal models only guarantee user/assistant roles — feed results back as user.
+                messages += LlmMessage(
+                    "user",
+                    "TOOL RESULT (${call.tool}):\n${outcome.first.take(10_000)}\n\n" +
+                            "Continue: call the next tool, or write the final answer WITHOUT a tool block.",
                 )
             }
         }
+        val stopText = (lastAssistantText.ifBlank { "Reached the maximum number of agent steps." })
         log(null, "Stopped", "reached max steps ($maxSteps)", AgentActivityItem.State.DONE)
         agentRepo.finishSession(sessionId, AgentSessionInfo.State.COMPLETED)
+        return AgentSessionInfo.State.COMPLETED to stopText
     }
+
+    /** Executes one tool under permissions; returns output + optional OpenAI-format tool message. */
+    private suspend fun executeTool(
+        toolName: String,
+        args: Map<String, String>,
+        tools: AgentTools,
+        sessionId: Long,
+        log: (String?, String, String, AgentActivityItem.State) -> Unit,
+        toolCallId: String? = null,
+        rawArgs: String = "",
+    ): Pair<String, LlmMessage?> {
+        val permission = tools.permissionOf(toolName) ?: AgentPermission.SYSTEM
+        val summary = describeAction(toolName, args)
+        val dangerous = permission == AgentPermission.EXECUTE &&
+                PermissionManager.classifyCommand(commandRunner, args["command"] ?: "") ||
+                permission == AgentPermission.DELETE ||
+                permission == AgentPermission.ROOT ||
+                permission == AgentPermission.SYSTEM
+
+        val key = PermissionManager.actionKey(toolName, rawArgs.ifBlank { argsJson(args) })
+        val decision = permissions.evaluate(toolName, permission, key, summary, dangerous)
+        var allowed = decision.allowed
+
+        if (decision.needsUserApproval) {
+            log(toolName, "Needs approval", summary, AgentActivityItem.State.AWAITING_PERMISSION)
+            val gate = PermissionGate()
+            permissionGates[sessionId] = gate
+            _pendingPermission.value = PermissionRequest(
+                id = sessionId, toolName = toolName, permission = permission,
+                summary = summary, detail = args.toString(), dangerous = dangerous,
+            )
+            val (granted, remember) = gate.await()
+            permissionGates.remove(sessionId)
+            _pendingPermission.value = null
+            allowed = if (granted) {
+                permissions.approve(key, remember)
+                true
+            } else {
+                false
+            }
+        }
+
+        if (!allowed) {
+            val reason = if (decision.needsUserApproval) "Permission denied by user" else "Blocked by policy: ${decision.reason}"
+            log(toolName, if (decision.needsUserApproval) "Denied" else "Blocked", summary, AgentActivityItem.State.FAILED)
+            val out = "ERROR: $reason for: $toolName"
+            return out to LlmMessage("tool", out, toolCallId = toolCallId, name = toolName)
+        }
+
+        log(toolName, "Running", summary, AgentActivityItem.State.RUNNING)
+        val handler = tools.get(toolName)
+        val result: ToolResult = if (handler == null) {
+            ToolResult.Err("Unknown tool: $toolName")
+        } else {
+            try {
+                handler(args)
+            } catch (e: Exception) {
+                ToolResult.Err(e.message ?: "tool crashed")
+            }
+        }
+
+        val output = when (result) {
+            is ToolResult.Ok -> result.output
+            is ToolResult.Err -> "ERROR: ${result.message}"
+        }
+        log(
+            toolName, if (result is ToolResult.Ok) "Done" else "Failed",
+            output.take(240),
+            if (result is ToolResult.Ok) AgentActivityItem.State.DONE else AgentActivityItem.State.FAILED,
+        )
+        return output to LlmMessage("tool", output.take(12_000), toolCallId = toolCallId, name = toolName)
+    }
+
+    // ---------- JSON tool protocol (Gemini / Claude / GLM / local models) ----------
+
+    data class JsonToolCall(val tool: String, val args: Map<String, String>)
+
+    private fun parseJsonToolCall(text: String): JsonToolCall? =
+        JsonToolProtocol.parse(text)?.let { JsonToolCall(it.tool, it.args) }
+
+    private fun argsJson(args: Map<String, String>): String =
+        runCatching { json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), kotlinx.serialization.json.buildJsonObject {
+            args.forEach { (k, v) -> put(k, kotlinx.serialization.json.JsonPrimitive(v)) }
+        }) }.getOrDefault(args.toString())
 
     private fun parseArgs(raw: String): Map<String, String> {
         val obj = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull() ?: return emptyMap()
@@ -313,7 +408,7 @@ class AgentEngine @Inject constructor(
         jobs[session.sessionId]?.cancel()
     }
 
-    private fun buildSystemPrompt(project: Project?, tools: AgentTools): String {
+    private fun buildSystemPrompt(project: Project?, tools: AgentTools, nativeTools: Boolean): String {
         val scan = project?.let { workspace.analyze(it) }
         return buildString {
             appendLine("You are PocketForge Agent, an autonomous coding agent running on an Android device.")
@@ -321,13 +416,25 @@ class AgentEngine @Inject constructor(
             appendLine("Run shell commands only when needed; the device sandbox has no root access.")
             appendLine("Always explain briefly between tool calls. Final answer: summarize what you did.")
             appendLine()
+            if (!nativeTools) {
+                appendLine("## Tool protocol (MANDATORY)")
+                appendLine("To call a tool, output a fenced JSON block and nothing else inside it:")
+                appendLine("```json")
+                appendLine("""{"tool": "tool_name", "args": {"param": "value"}}""")
+                appendLine("```")
+                appendLine("You will receive a message starting with TOOL RESULT. Continue from there.")
+                appendLine("When the goal is fully achieved, write your final summary with NO tool block.")
+                appendLine("Available tools:")
+                for (d in tools.defs()) appendLine("- ${d.name}: ${d.description}")
+                appendLine()
+            }
             if (project != null) {
                 appendLine("Project: ${project.name} (${project.language})")
                 if (scan != null) {
                     appendLine("Detected: language=${scan.language}, framework=${scan.frameworkHint ?: "n/a"}, build=${scan.buildSystem ?: "n/a"}")
                 }
             } else {
-                appendLine("No project is open — use absolute-free relative paths in the scratchpad workspace.")
+                appendLine("No project is open — use relative paths in the scratchpad workspace.")
             }
             appendLine()
             appendLine("Security: user approval is required for delete/run/root/dangerous actions. Never attempt to bypass.")

@@ -56,8 +56,7 @@ fun CommandPaletteSheet(
             if (projectId != null) {
                 add(Cmd(Icons.Outlined.Code, context.getString(R.string.open_workspace)) { onNavigate(Routes.workspace(projectId)) })
             }
-            add(Cmd(Icons.AutoMirrored.Outlined.Chat, context.getString(R.string.nav_chat)) { onNavigate(Routes.chat(null, projectId)) })
-            add(Cmd(Icons.Outlined.SmartToy, context.getString(R.string.nav_agent)) { onNavigate(Routes.agent(projectId)) })
+            add(Cmd(Icons.AutoMirrored.Outlined.Chat, context.getString(R.string.nav_ai)) { onNavigate(Routes.ai(null, projectId)) })
             add(Cmd(Icons.Outlined.Terminal, context.getString(R.string.nav_terminal)) { onNavigate(Routes.terminal(projectId)) })
             add(Cmd(Icons.Outlined.Search, context.getString(R.string.nav_search)) { onNavigate(Routes.search(projectId)) })
             add(Cmd(Icons.Outlined.Save, context.getString(R.string.nav_git)) { onNavigate(Routes.git(projectId)) })

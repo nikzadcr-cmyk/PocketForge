@@ -65,6 +65,12 @@ class WorkspaceViewModel @Inject constructor(
             _ui.value = _ui.value.copy(project = project)
             refreshTree()
         }
+        // Shared workspace FS (spec §10): re-scan when Terminal/Agent/tools mutate files.
+        viewModelScope.launch {
+            com.pocketforge.app.data.fs.WorkspaceBus.revision.collect {
+                if (_ui.value.project != null) refreshTree()
+            }
+        }
     }
 
     fun toggleExplorer() {

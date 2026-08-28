@@ -25,6 +25,8 @@ class SettingsViewModel @Inject constructor(
     private val settingsStore: SettingsStore,
     private val providerRepo: ProviderRepositoryImpl,
     val crypto: CryptoManager,
+    private val workspace: com.pocketforge.app.data.fs.WorkspaceManager,
+    private val terminals: com.pocketforge.app.terminal.TerminalManager,
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = settingsStore.settings
@@ -38,6 +40,28 @@ class SettingsViewModel @Inject constructor(
 
     fun update(transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch { settingsStore.update { transform(it) } }
+    }
+
+    /** Developer Mode diagnostics (spec §25): real environment facts only. */
+    fun diagnostics(): List<Pair<String, String>> {
+        val wsRoot = workspace.root
+        var fileCount = 0
+        var totalBytes = 0L
+        runCatching {
+            wsRoot.walkTopDown().take(5000).forEach {
+                if (it.isFile) { fileCount++; totalBytes += it.length() }
+            }
+        }
+        val shell = com.pocketforge.app.terminal.ShellSession.SHELL_CANDIDATES
+            .firstOrNull { java.io.File(it).canExecute() } ?: "/system/bin/sh"
+        return listOf(
+            "shell" to shell,
+            "workspace" to wsRoot.absolutePath,
+            "workspace files" to "$fileCount (${totalBytes / 1024} KB)",
+            "terminal sessions" to "${terminals.aliveCount()} alive / ${terminals.tabs.value.size} tabs",
+            "android api" to android.os.Build.VERSION.SDK_INT.toString(),
+            "device" to "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+        )
     }
 
     fun setLanguage(tag: String) {
@@ -60,6 +84,7 @@ class SettingsViewModel @Inject constructor(
                 streaming = fields.streaming,
                 isDefault = makeDefault || existing == null,
                 kind = fields.kind,
+                systemPrompt = fields.systemPrompt,
             )
             providerRepo.upsert(p, fields.apiKey.takeIf { it.isNotBlank() })
         }
@@ -96,6 +121,7 @@ class SettingsViewModel @Inject constructor(
         val timeoutSeconds: Int = 120,
         val streaming: Boolean = true,
         val kind: String = ProviderKind.OPENAI,
+        val systemPrompt: String = "",
     )
 
     // ---------- model discovery (spec §19) ----------
@@ -141,12 +167,13 @@ class SettingsViewModel @Inject constructor(
     companion object {
         val PRESETS = listOf(
             Preset("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini", ProviderKind.OPENAI),
+            Preset("Gemini", "https://generativelanguage.googleapis.com", "gemini-2.0-flash", ProviderKind.GEMINI),
+            Preset("Claude", "https://api.anthropic.com", "claude-sonnet-4-20250514", ProviderKind.ANTHROPIC),
+            Preset("GLM", "https://open.bigmodel.cn/api/paas/v4", "glm-4-flash", ProviderKind.OPENAI),
             Preset("OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini", ProviderKind.OPENAI),
             Preset("Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", ProviderKind.OPENAI),
             Preset("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat", ProviderKind.OPENAI),
             Preset("Together", "https://api.together.xyz/v1", "meta-llama/Llama-3.3-70B-Instruct-Turbo", ProviderKind.OPENAI),
-            Preset("Gemini", "https://generativelanguage.googleapis.com", "gemini-2.0-flash", ProviderKind.GEMINI),
-            Preset("Claude", "https://api.anthropic.com", "claude-sonnet-4-20250514", ProviderKind.ANTHROPIC),
             Preset("Ollama (local)", "http://127.0.0.1:11434/v1", "qwen2.5-coder", ProviderKind.OPENAI),
             Preset("LM Studio", "http://127.0.0.1:1234/v1", "local-model", ProviderKind.OPENAI),
         )

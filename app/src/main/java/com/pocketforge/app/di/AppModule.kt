@@ -58,9 +58,17 @@ object AppModule {
                 db.execSQL("ALTER TABLE ai_providers ADD COLUMN kind TEXT NOT NULL DEFAULT 'openai'")
             }
         }
+        val migration23 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Unified AI Workspace (v1.2.0): message mode + agent linkage + provider system prompt.
+                db.execSQL("ALTER TABLE messages ADD COLUMN mode TEXT NOT NULL DEFAULT 'chat'")
+                db.execSQL("ALTER TABLE messages ADD COLUMN agentSessionId INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE ai_providers ADD COLUMN systemPrompt TEXT NOT NULL DEFAULT ''")
+            }
+        }
         return Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.NAME)
             .setJournalMode(androidx.room.RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addMigrations(migration12)
+            .addMigrations(migration12, migration23)
             // v1 is the initial schema; future versions MUST add proper Migrations here.
             // Destructive fallback keeps schema-mismatch from crash-looping end users.
             .fallbackToDestructiveMigration()

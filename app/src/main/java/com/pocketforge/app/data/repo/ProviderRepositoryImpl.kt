@@ -26,6 +26,7 @@ private fun AiProviderEntity.toModel() = AiProviderConfig(
     model = model, temperature = temperature, topP = topP,
     maxTokens = maxTokens, timeoutSeconds = timeoutSeconds,
     streaming = streaming, isDefault = isDefault, kind = kind,
+    systemPrompt = systemPrompt,
 )
 
 @Singleton
@@ -59,6 +60,7 @@ class ProviderRepositoryImpl @Inject constructor(
             streaming = provider.streaming,
             isDefault = provider.isDefault,
             kind = ProviderKind.normalized(provider.kind),
+            systemPrompt = provider.systemPrompt,
         )
         val id = if (entity.id == 0L) dao.insert(entity) else { dao.update(entity); entity.id }
         if (provider.isDefault || dao.findDefault() == null) dao.setDefault(id)

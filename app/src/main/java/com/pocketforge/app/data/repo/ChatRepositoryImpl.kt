@@ -9,6 +9,7 @@ import com.pocketforge.app.data.db.NotificationEntity
 import com.pocketforge.app.domain.model.AppNotification
 import com.pocketforge.app.domain.model.ChatMessage
 import com.pocketforge.app.domain.model.Conversation
+import com.pocketforge.app.domain.model.MessageMode
 import com.pocketforge.app.domain.repo.ChatRepository
 import com.pocketforge.app.domain.repo.NotificationRepository
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,7 @@ private fun MessageEntity.toModel() = ChatMessage(
     id = id, conversationId = conversationId,
     role = try { ChatMessage.Role.valueOf(role) } catch (_: Exception) { ChatMessage.Role.ASSISTANT },
     content = content, createdAt = createdAt, model = model, sources = sources, attachedFiles = attachedFiles,
+    mode = MessageMode.normalized(mode), agentSessionId = agentSessionId,
 )
 
 @Singleton
@@ -58,11 +60,14 @@ class ChatRepositoryImpl @Inject constructor(
         model: String?,
         sources: List<String>,
         attached: List<String>,
+        mode: String,
+        agentSessionId: Long?,
     ): ChatMessage {
         val id = mDao.insert(
             MessageEntity(
                 conversationId = conversationId, role = role.name, content = content,
                 createdAt = System.currentTimeMillis(), model = model, sources = sources, attachedFiles = attached,
+                mode = MessageMode.normalized(mode), agentSessionId = agentSessionId,
             )
         )
         cDao.touch(conversationId)

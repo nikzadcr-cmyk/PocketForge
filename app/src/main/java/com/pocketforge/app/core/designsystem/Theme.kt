@@ -56,11 +56,20 @@ fun PocketForgeTheme(
         onSurface = PfColors.DarkTextPrimary,
         surfaceVariant = PfColors.DarkSurfaceHigh,
         onSurfaceVariant = PfColors.DarkTextSecondary,
+        surfaceContainerLowest = PfColors.DarkBackground,
+        surfaceContainerLow = PfColors.DarkSurface,
+        surfaceContainer = PfColors.DarkSurfaceHigh,
+        surfaceContainerHigh = PfColors.DarkSurfaceHigh,
         surfaceContainerHighest = PfColors.DarkSurfaceHighest,
+        surfaceTint = Color.Transparent,
         outline = PfColors.DarkBorder,
+        outlineVariant = PfColors.DarkBorder.copy(alpha = 0.55f),
         error = PfColors.Error,
         primaryContainer = accent.soft,
         onPrimaryContainer = PfColors.DarkTextPrimary,
+        inverseSurface = PfColors.DarkSurfaceHighest,
+        inverseOnSurface = PfColors.DarkTextPrimary,
+        scrim = Color(0xE6000000),
     ) else lightColorScheme(
         primary = accent.primary,
         onPrimary = accent.onPrimary,
@@ -72,8 +81,13 @@ fun PocketForgeTheme(
         onSurface = PfColors.LightTextPrimary,
         surfaceVariant = PfColors.LightSurfaceHigh,
         onSurfaceVariant = PfColors.LightTextSecondary,
+        surfaceContainerLowest = PfColors.LightBackground,
+        surfaceContainerLow = PfColors.LightSurface,
+        surfaceContainer = PfColors.LightSurfaceHigh,
+        surfaceContainerHigh = PfColors.LightSurfaceHigh,
         surfaceContainerHighest = PfColors.LightSurfaceHighest,
         outline = PfColors.LightBorder,
+        outlineVariant = PfColors.LightBorder.copy(alpha = 0.55f),
         error = PfColors.Error,
         primaryContainer = accent.soft,
         onPrimaryContainer = PfColors.LightTextPrimary,
@@ -95,6 +109,15 @@ fun PocketForgeTheme(
 fun ForceLtr(content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalLayoutDirection provides LayoutDirection.Ltr,
+        content = content,
+    )
+}
+
+/** Forces RTL inside prose surfaces when needed (spec §16 — per-message direction). */
+@Composable
+fun ForceRtl(content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Rtl,
         content = content,
     )
 }
